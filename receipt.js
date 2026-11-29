@@ -105,7 +105,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (assets) return assets;
     var fonts = [
       ['MNRT', 'fonts/Tajawal-Regular.ttf', '400'], ['MNRT', 'fonts/Tajawal-Bold.ttf', '700'],
-      ['MNRT', 'fonts/Tajawal-ExtraBold.ttf', '800'], ['MNRA', 'fonts/Amiri-Bold-dua.ttf', '700']
+      ['MNRT', 'fonts/Tajawal-ExtraBold.ttf', '800'], ['MNRA', 'fonts/ElMessiri-Bold-dua.ttf', '700']
     ].map(function (f) {
       var ff = new FontFace(f[0], 'url(' + BASE + f[1] + ')', {weight: f[2]});
       return ff.load().then(function (x) { document.fonts.add(x); });
@@ -132,10 +132,10 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function draw(kind, d, A, scale) {
     var S = kind === 'sq' ? {
       W:1080, H:1080, pad:48, h1:44, org:30, amtTop:4, amtL:32, amtN:92, amtU:42, wTop:2, wSize:30, barT:20, barB:16,
-      rowPad:14, lab:28, val:36, sub:28, duaM:20, dua:34, ln:28, ct:30, ctT:8, ln2T:6, qr:0, hg:44, wmW:620
+      rowPad:14, lab:28, val:36, sub:28, duaM:12, dua:36, ln:28, ct:30, ctT:8, ln2T:6, qr:0, hg:44, wmW:620
     } : {
       W:1080, H:1532, pad:88, h1:52, org:30, amtTop:24, amtL:36, amtN:160, amtU:56, wTop:10, wSize:34, barT:28, barB:28,
-      rowPad:18, lab:30, val:40, sub:30, duaM:28, dua:40, ln:28, ct:30, ctT:12, ln2T:12, qr:152, hg:66, wmW:760
+      rowPad:18, lab:30, val:40, sub:30, duaM:28, dua:44, ln:28, ct:30, ctT:12, ln2T:12, qr:152, hg:66, wmW:760
     };
     scale = scale || 1;
     var cv = document.createElement('canvas'); cv.width = S.W * scale; cv.height = S.H * scale;
