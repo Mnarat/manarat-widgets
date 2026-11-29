@@ -135,7 +135,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
       rowPad:14, lab:28, val:36, sub:28, duaM:12, dua:36, ln:28, ct:30, ctT:8, ln2T:6, qr:0, hg:44, wmW:620
     } : {
       W:1080, H:1532, pad:88, h1:52, org:30, amtTop:24, amtL:36, amtN:160, amtU:56, wTop:10, wSize:34, barT:28, barB:28,
-      rowPad:18, lab:30, val:40, sub:30, duaM:28, dua:44, ln:28, ct:30, ctT:12, ln2T:12, qr:152, hg:66, wmW:760
+      rowPad:18, lab:30, val:40, sub:30, duaM:46, dua:44, ln:28, ct:30, ctT:12, ln2T:12, qr:152, hg:66, wmW:760
     };
     scale = scale || 1;
     var cv = document.createElement('canvas'); cv.width = S.W * scale; cv.height = S.H * scale;
