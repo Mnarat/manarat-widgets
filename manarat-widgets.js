@@ -37,6 +37,40 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
       // { name: "", stars: 5, text: "نص التقييم كما كتبه المتبرع", date: "2026-11-08" },
     ],
 
+    /* --- التقييمات المعتمدة من لوحة زد: تظهر تلقائياً في الصندوق بعد موافقتك عليها (نحو 20 دقيقة تأخيراً) ---
+       أي فشل في الجلب = يبقى الصندوق كما هو بآراء القالب فقط، بلا رسالة خطأ. */
+    reviewsLive: true,                // false = إيقاف الجلب والرجوع للصندوق القديم
+    reviewsApi: '/api/v1/reviews/products/',   // رابط زد العام. يُضاف إليه رقم الفرصة ثم /page/1
+    reviewProducts: [                 // أرقام الفرص (احتياط). تُدمج مع فرص الرئيسية بلا تكرار
+      '1b4bd39d-b93f-473b-b6ca-72228c3f2d18', '3b7b6254-2c34-4d90-89fe-7b3d848814cb',
+      '3f33e5e7-7d07-4b1b-8080-32c86471a7ff', '4a22dd8c-69e7-4138-a9df-b8fb846f1020',
+      '537d02bb-753f-438c-be87-49c555bf1dff', '86c3bd31-749f-4861-9eff-e29f6685333b',
+      'd3275251-b27b-40f4-8269-4d9abc14cbc3', 'ffdae33e-8784-451c-88d8-b2861ed0fb8f'
+    ],
+    reviewsMinStars: 4,               // أقل عدد نجوم يظهر. غيّره إلى 5 أو 3 متى شئت
+    reviewsMax: 12,                   // أكثر عدد من التقييمات الحقيقية في الصندوق. آراء القالب اليدوية تُضاف بعدها كلها (لا تختفي)
+    reviewsCacheMin: 10,              // مدة حفظ النتيجة في المتصفح بالدقائق (لا طلب جديد قبلها)
+    reviewsStaleMaxMin: 60,           // نتيجة أقدم من هذا لا تُعرض أبداً
+    reviewsTimeoutMs: 6000,           // مهلة كل طلب
+    reviewsTextMax: 220,              // يُقص النص الأطول ويُختم بـ «…»
+    reviewsKeepEthar: true,           // true = آراء القالب اليدوية تبقى بعد التقييمات الحقيقية
+    reviewsShowProject: true,         // true = سطر «في مشروع …» تحت التقييم
+    starsColor: '#f5b301',            // لون النجوم: '#f5b301' ذهبي (قرار عبدالله 2026-11-30) أو '#052560' كحلي
+    /* كلمات تُخفي التقييم كله إن وُجدت فيها (كلمة كاملة، بلا تشكيل). الروابط والبريد وأرقام الجوال تُمنع دائماً بلا حاجة لهذه القائمة */
+    reviewsBlock: [
+      /* سباب وإهانات */
+      'كلب','كلاب','حمار','حمير','غبي','اغبياء','حقير','حقراء','وسخ','قذر','زبالة','تافه','خنزير','سافل','نذل','حيوان',
+      'لعنة','اللعنة','لعن','يلعن','ملعون','نصاب','نصابين','حرامي','حرامية','كذاب','كذابين','زفت','خرا','تفو',
+      'قحبة','شرموطة','عاهرة','منيوك','كسمك','ابن الكلب','ابن الحرام','يا حيوان',
+      /* كلمات إعلان وترويج */
+      'خصم','كوبون','كود خصم','للتواصل','راسلني','راسلونا','واتساب','واتس','واتس اب','اعلان','تسويق','للبيع',
+      'ارباح','ربح مضمون','فوركس','بيتكوين','عملات رقمية','تابعني','تابعونا','فولو','متابعين','سناب','انستقرام',
+      'تيك توك','تليجرام','تلقرام','قناتي','رخيص','عرض خاص','سجل الان','اطلب الان','اتصل بنا','اتصل على','لايك',
+      /* إنجليزي */
+      'whatsapp','telegram','instagram','snapchat','tiktok','http','https','www','promo','discount','casino','forex',
+      'sex','porn','fuck','shit','bitch'
+    ],
+
     /* --- آخر التبرعات --- */
     donationsEnabled: true,
     dataUrl: 'https://script.google.com/macros/s/AKfycbxOCyVW3p9Z9JifvgZ9etFPWniN_y4MbLh4gNbEvraTrEcuMuoqAp56iDRlGzNFxIBi/exec',                      // فارغ = «آخر التبرعات» معطّل. يُملأ برابط Google Apps Script خاص بمنارات (لا يُستخدم رابط هامة أبداً)
@@ -126,54 +160,248 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
   document.head.appendChild(el('style', null, css));
 
   /* ===================== 1) صندوق التقييمات ===================== */
-  var AV_COLORS = [CFG.color, '#00b5a7', '#008F85'];
+  /* التقييمات المعتمدة تُجلب من رابط زد العام للفرص (status=approved فقط). الصندوق يُبنى مرة واحدة ويُعاد رسمه عند وصول الجديد.
+     عند عدم وجود أي بطاقة يُخفى ولا يُحذف حتى لا يتحرك صندوق «آخر التبرعات». أي فشل = يبقى ما كان ظاهراً. */
+
+  /* RV-PURE-BEGIN: دوال بلا DOM (تُختبر خارج المتصفح). لا تضف هنا ما يلمس document */
+  var RV_NAVY = '#052560', RV_ANON = 'فاعل خير';
+  function rvDigits(s){ return String(s||'').replace(/[\u0660-\u0669]/g,function(c){return String(c.charCodeAt(0)-0x660);}).replace(/[\u06F0-\u06F9]/g,function(c){return String(c.charCodeAt(0)-0x6F0);}); }
+  /* حروف غير مرئية تُحذف قبل أي فحص (تُكتب بـ \u حتى لا تُلصق في الملف): الواصلة الرخوة، حروف الاتجاه، العرض الصفري، رابط الكلمة، حشو الهانغول... */
+  var RV_INVIS = /[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\u3164\uFEFF\uFFA0]/g;
+  function rvClean(s){ return String(s==null?'':s).replace(RV_INVIS,''); }
+  /* توحيد: حذف غير المرئي والتشكيل والتطويل، وتوحيد الألف والياء والتاء المربوطة، وحروف فارسية/أردية (ک ی ے ہ ھ) إلى العربية */
+  function rvNorm(s){ return rvClean(s).toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u0623\u0625\u0622]/g,'\u0627').replace(/[\u0649\u06CC\u06D2]/g,'\u064A').replace(/\u06A9/g,'\u0643').replace(/[\u06C1\u06BE]/g,'\u0647').replace(/\u0629/g,'\u0647').replace(/\s+/g,' ').trim(); }
+  /* قائمة الكلمات الممنوعة: كلمة كاملة (مع بادئة اختيارية و/ف/ب/ل/ك و«ال»)، بعد توحيد الألف والياء والتاء المربوطة وحذف التشكيل */
+  function rvMakeBlock(list){
+    var res = [];
+    (list||[]).forEach(function(w){
+      var n = rvNorm(w); if (!n) return;
+      var pat = n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/ /g,'\\s+');
+      try { res.push(new RegExp('(?:^|[^\\u0621-\\u064Aa-z0-9])(?:[\\u0648\\u0641\\u0628\\u0644\\u0643]?(?:\\u0627\\u0644)?)'+pat+'(?=$|[^\\u0621-\\u064Aa-z0-9])')); } catch(e){}
+    });
+    return function(text){ var t = rvNorm(text); for (var i=0;i<res.length;i++) if (res[i].test(t)) return true; return false; };
+  }
+  /* بريد أو @ أو رابط أو رقم جوال (7 أرقام فأكثر ولو فُصلت بمسافات أو شرطات؛ وجوال سعودي 05 / 5 / 966 ولو فُصل بـ / \ - . أيضاً). التاريخ 1447/03/15 أو 2026-11-08 لا يُمنع */
+  function rvContact(text){
+    var t = rvDigits(rvClean(text));
+    if (t.indexOf('@') > -1) return true;
+    if (/(https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|sa|co|io|me|info|xyz|app|ly|ae|tv|cc|store|shop|online|site|link|top|live|bio|page)\b)/i.test(t)) return true;
+    if (/(?:\+?966|\b0)[\s\/\\\-.]*5(?:[\s\/\\\-.]*\d){8}/.test(t)) return true;
+    t = t.replace(/\b\d{4}-\d{2}-\d{2}\b/g,' ').replace(/(\d)[\s\-.()+]+(?=\d)/g,'$1');
+    return /\d{7,}/.test(t);
+  }
+  /* الاسم: الكلمة الأولى فقط (و«عبد/أبو/أم» تأخذ الكلمتين). مجهول أو فارغ أو فيه «عميل» أو يشبه رقماً/بريداً/رابطاً أو كلمة ممنوعة = «فاعل خير» */
+  function rvNameBad(x){ return /[0-9\u0660-\u0669\u06F0-\u06F9@.:\/\\]/.test(x) || x.length > 20; }
+  function rvName(r, blockFn){
+    var c = r && r.customer, raw = c && c.name ? rvClean(c.name).replace(/\s+/g,' ').trim() : '';
+    var anon = r && (r.is_anonymous === true || r.is_anonymous === 1 || r.is_anonymous === '1' || r.is_anonymous === 'true');
+    if (anon || !raw || raw.indexOf('عميل') > -1 || /^(customer|client|guest)\b/i.test(raw)) return RV_ANON;
+    var w = raw.split(' '), name = w[0];
+    if (rvNameBad(name)) return RV_ANON;
+    if ((name === 'عبد' || name === 'أبو' || name === 'ابو' || name === 'أم' || name === 'ام') && w[1]){   /* «عبد الله» «أبو خالد» «أم أحمد» اسم واحد */
+      if (rvNameBad(w[1])) return RV_ANON;
+      name += ' ' + w[1];
+    }
+    if (blockFn && blockFn(name)) return RV_ANON;
+    return name;
+  }
+  function rvClip(t, n){
+    t = String(t||'').replace(/\s+/g,' ').trim();
+    if (!n || t.length <= n) return t;
+    var cut = t.slice(0, n), sp = cut.lastIndexOf(' ');
+    if (sp > n - 40) cut = cut.slice(0, sp);
+    if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+    return cut.replace(/[\s,.\u060C\u061B:!\u061F?\-]+$/,'') + '\u2026';
+  }
+  /* رابط المشروع: مسار نسبي فقط يبدأ بـ / ولا يتبعه / أو \ ، بلا مسافة ولا " ' < > \ . لا https:// أبداً */
+  function rvSafeUrl(u){ u = String(u||''); return /^\/(?![\/\\])[^\s"'<>\\]*$/.test(u) ? u : ''; }
+  function rvMinStars(){ var m = CFG.reviewsMinStars == null ? 4 : Number(CFG.reviewsMinStars); return m >= 1 && m <= 5 ? m : 4; }
+  /* قبول بطاقة: تعليق غير فارغ (النجوم وحدها لا تُعرض) + نجوم كافية + بلا كلمة ممنوعة ولا اتصال */
+  function rvAccept(text, stars, blockFn){
+    return !!text && stars >= rvMinStars() && !rvContact(text) && !(blockFn && blockFn(text));
+  }
+  /* عنصر واحد من رد زد -> بطاقة، أو null. المعتمد فقط */
+  function rvCard(r, p, blockFn){
+    if (!r || r.status !== 'approved') return null;
+    var full = rvClean(r.comment).replace(/[\u0000-\u001F\u007F]/g,' ').replace(/\s+/g,' ').trim();
+    var stars = Math.round(Number(r.rating));
+    if (!(stars >= 1 && stars <= 5) || !rvAccept(full, stars, blockFn)) return null;
+    var ts = String(r.created_at || '').slice(0,19).replace('T',' '), date = ts.slice(0,10);
+    return { id: r.id == null ? '' : String(r.id).slice(0,64), name: rvName(r, blockFn), stars: stars, text: rvClip(full, CFG.reviewsTextMax),
+             date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '', ts: ts, pname: p && p.name ? String(p.name) : '', purl: p ? rvSafeUrl(p.url) : '' };
+  }
+  /* رد الرابط كله -> مصفوفة بطاقات. null = شكل الرد غير معروف (يُعدّ فشلاً) */
+  function rvFromApi(j, p, blockFn){
+    var list = j && j.data && j.data.reviews && j.data.reviews.data;
+    if (!Array.isArray(list)) return null;
+    var out = []; list.forEach(function(r){ var c = rvCard(r, p, blockFn); if (c) out.push(c); }); return out;
+  }
+  /* بطاقات محفوظة في المتصفح: نعيد تعقيم الحقول وتصفيتها بقائمة اليوم */
+  function rvFromCache(items){
+    var bf = rvMakeBlock(CFG.reviewsBlock), out = [];
+    (Array.isArray(items) ? items : []).forEach(function(c){
+      if (!c) return;
+      var text = rvClean(c.text).replace(/\s+/g,' ').trim(), stars = Math.round(Number(c.stars));
+      if (!(stars >= 1 && stars <= 5) || !rvAccept(text, stars, bf)) return;
+      out.push({ id: String(c.id||'').slice(0,64), name: rvName({ customer:{ name:c.name === RV_ANON ? '' : c.name } }, bf), stars: stars, text: text,
+                 date: /^\d{4}-\d{2}-\d{2}$/.test(String(c.date||'')) ? String(c.date) : '', ts: String(c.ts||'').slice(0,19).replace('T',' '), pname: String(c.pname||''), purl: rvSafeUrl(c.purl) });
+    });
+    return out;
+  }
+  /* دمج: بلا تكرار (بالرقم ثم بالنص)، الأحدث أولاً، حتى max */
+  function rvMerge(cards, max){
+    var ids = {}, txt = {}, out = [];
+    cards.forEach(function(c, i){ c._i = i; c._k = String(c.ts||'').slice(0,19).replace('T',' '); });   /* صيغة تاريخ واحدة في الترتيب */
+    cards.slice().sort(function(a,b){ return a._k < b._k ? 1 : a._k > b._k ? -1 : a._i - b._i; }).forEach(function(c){
+      var k = rvNorm(c.text);
+      if ((c.id && ids[c.id]) || txt[k]) return;
+      if (c.id) ids[c.id] = 1; txt[k] = 1; out.push(c);
+    });
+    cards.forEach(function(c){ delete c._i; delete c._k; });
+    return out.slice(0, max);
+  }
+  /* الفرص: من بطاقات الرئيسية (اسم ورابط) ثم الاحتياط (أرقام فقط)، بلا تكرار، والرقم بشكل UUID فقط */
+  function rvProducts(domItems, ids){
+    var seen = {}, out = [];
+    (domItems||[]).concat((ids||[]).map(function(id){ return { id:id, name:'', url:'' }; })).forEach(function(p){
+      var id = p && String(p.id||'').trim().toLowerCase();
+      if (!id || seen[id] || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return;
+      seen[id] = 1; out.push({ id: id, name: p.name || '', url: p.url || '' });
+    });
+    return out.slice(0, 16);                                       /* حد أعلى: 16 فرصة */
+  }
+  function rvGet(fx, url){
+    return new Promise(function(res, rej){
+      var done = false, ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var tm = setTimeout(function(){ if (!done){ done = true; try { if (ac) ac.abort(); } catch(e){} rej(new Error('timeout')); } }, CFG.reviewsTimeoutMs || 6000);
+      var o = { credentials: 'omit' }; if (ac) o.signal = ac.signal;
+      fx(url, o).then(function(r){ if (!r || !r.ok) throw new Error('http'); return r.json(); })
+        .then(function(j){ if (!done){ done = true; clearTimeout(tm); res(j); } }, function(e){ if (!done){ done = true; clearTimeout(tm); rej(e); } });
+    });
+  }
+  /* طلب واحد (الصفحة 1) لكل فرصة، وكل طلب له catch. ok = عدد الطلبات التي رجعت بشكل سليم، n = عدد الفرص المطلوبة (ok < n = فشل جزئي) */
+  function rvLoadAll(prods, fx){
+    var bf = rvMakeBlock(CFG.reviewsBlock), okN = 0;
+    return Promise.all(prods.map(function(p){
+      return rvGet(fx, CFG.reviewsApi + p.id + '/page/1').then(function(j){ var a = rvFromApi(j, p, bf); if (a){ okN++; return a; } return []; }).catch(function(){ return []; });
+    })).then(function(lists){
+      var all = []; lists.forEach(function(a){ all = all.concat(a); });
+      return { ok: okN, n: prods.length, items: rvMerge(all, CFG.reviewsMax || CFG.reviewsPerWeek || 12) };
+    });
+  }
   function avatar(rv){
     var name = (rv.name || '').trim();
     if (rv.img) return '<span class="hm-avatar"><img src="'+esc(rv.img)+'" alt=""></span>';
     var first = name ? name.charAt(0) : '';
-    var sum = 0; for (var i = 0; i < name.length; i++) sum += name.charCodeAt(i);
-    var bg = AV_COLORS[sum % AV_COLORS.length];
-    return '<span class="hm-avatar" style="background:'+bg+'">'+(first ? esc(first) : '🤲')+'</span>';
+    return '<span class="hm-avatar" style="background:'+CFG.color+'">'+(first ? esc(first) : '🤲')+'</span>';   /* دائرة كحلية فقط */
+  }
+  function rvStarColor(){ var c = String(CFG.starsColor || ''); return /^#[0-9a-fA-F]{6}$/.test(c) ? c : RV_NAVY; }
+  function rvStars(n){
+    var s = ''; for (var k = 1; k <= 5; k++) s += '<span aria-hidden="true"'+(k>n?' class="off"':'')+'>★</span>';
+    return '<div class="hm-stars" role="img" aria-label="تقييم '+n+' من 5 نجوم">'+s+'</div>';
+  }
+  function rvCardHtml(rv){
+    var proj = '';
+    if (CFG.reviewsShowProject && rv.pname){
+      var u = rvSafeUrl(rv.purl);
+      proj = '<p class="hm-proj">في مشروع «'+(u ? '<a href="'+esc(u)+'">'+esc(rv.pname)+'</a>' : esc(rv.pname))+'»</p>';
+    }
+    return '<div class="hm-top">'+rvStars(rv.stars||5)+'<span class="hm-quote">”</span></div>'+
+      '<p class="hm-text">"'+esc(rv.text)+'"</p>'+proj+'<div class="hm-who">'+avatar(rv)+'<span class="hm-name">'+esc(rv.name||RV_ANON)+'</span>'+(rv.date?'<span class="hm-date">'+esc(rv.date)+'</span>':'')+'</div>';
+  }
+  /* RV-PURE-END */
+
+  var RV = { sec:null, etharSec:null, extra:[], live:[], cards:null, idx:0, timer:0 }, RV_KEY = 'mn_reviews_live_v1';
+  function rvPer(){ var w = innerWidth; return w<=600?1:w<=1024?2:4; }
+  function rvPages(){ return Math.max(1, RV.cards.length - rvPer() + 1); }
+  function rvGo(n){
+    var track = RV.sec.querySelector('.hm-track'), dots = RV.sec.querySelector('.hm-dots'), cards = RV.cards;
+    RV.idx = (n + rvPages()) % rvPages();
+    var cw = cards[0].offsetWidth, gap = parseFloat(getComputedStyle(track).columnGap) || 24;
+    track.style.transform = 'translateX('+(RV.idx*(cw+gap))+'px)';
+    for (var c=0;c<cards.length;c++) cards[c].classList.toggle('is-active', c===RV.idx);
+    for (var d=0;d<dots.children.length;d++) dots.children[d].classList.toggle('on', d===RV.idx);
+  }
+  function rvRestart(){ clearInterval(RV.timer); if (RV.cards && RV.cards.length) RV.timer = setInterval(function(){ rvGo(RV.idx+1); }, CFG.reviewsAutoMs); }
+  function rvDots(){
+    var dots = RV.sec.querySelector('.hm-dots'); dots.innerHTML = '';
+    for (var p=0;p<rvPages();p++){ var b = el('button'); b.setAttribute('aria-label','تقييم '+(p+1)); b.onclick = (function(p){ return function(){ rvGo(p); rvRestart(); }; })(p); dots.appendChild(b); }
+  }
+  /* الرسم: يُستدعى أكثر من مرة. يفرّغ البطاقات والنقاط ويوقف المؤقت ثم يبني من جديد */
+  function rvPaint(){
+    var sec = RV.sec, track = sec.querySelector('.hm-track');
+    clearInterval(RV.timer);
+    var max = CFG.reviewsMax || CFG.reviewsPerWeek || 12, list = RV.live.slice(0, max).concat(RV.extra);   /* الحد للحقيقية وحدها، وآراء القالب اليدوية تبقى كلها بعدها */
+    track.innerHTML = ''; sec.querySelector('.hm-dots').innerHTML = '';
+    if (!list.length){ sec.style.display = 'none'; if (RV.etharSec) RV.etharSec.style.display = ''; RV.cards = null; return; }   /* يُخفى ولا يُحذف */
+    sec.style.display = ''; if (RV.etharSec) RV.etharSec.style.display = 'none';
+    list.forEach(function(rv){ track.appendChild(el('article','hm-card',rvCardHtml(rv))); });
+    RV.cards = track.children; RV.idx = 0; rvDots(); rvGo(0); rvRestart();
+  }
+  function rvDomProducts(){
+    var out = [];
+    document.querySelectorAll('[data-donation-form-product-id]').forEach(function(n){
+      var card = n.closest ? n.closest('.product-inner') : null, t = card && card.querySelector('.product-title'), a = card && card.querySelector('a.d-block[href], .product-image a[href]');
+      out.push({ id: n.getAttribute('data-donation-form-product-id'), name: t ? t.textContent.replace(/\s+/g,' ').trim() : '', url: a && a.origin === location.origin ? a.pathname : '' });
+    });
+    return out;
+  }
+  function rvCacheGet(){ try { var o = JSON.parse(localStorage.getItem(RV_KEY) || 'null'); if (o && typeof o.t === 'number' && o.t <= Date.now() && Array.isArray(o.items)) return o;   /* وقت مستقبلي = كأنه غير موجود */ } catch(e){} return null; }
+  function rvCachePut(items){ try { localStorage.setItem(RV_KEY, JSON.stringify({ t: Date.now(), items: items })); } catch(e){} }
+  /* ألوان إضافية فوق CSS الحالي (بلا لمس كتلة CSS الأصلية): نجوم بمفتاح starsColor، وكحلي للاسم والتاريخ، وسطر المشروع */
+  function rvStyle(){
+    var N = CFG.color;
+    document.head.appendChild(el('style', null, [
+      'section.hm-reviews{--hm-star:'+rvStarColor()+'}',
+      '.hm-reviews .hm-name,.hm-reviews .hm-date{color:'+N+'}',
+      '.hm-reviews .hm-date{font-size:12px}',
+      '.hm-reviews .hm-dots{flex-wrap:wrap;row-gap:10px}',
+      '.hm-reviews .hm-proj{margin:10px 0 0;font-size:13px;line-height:1.7;color:'+N+'}',
+      '.hm-reviews .hm-proj a{color:'+N+';font-weight:700;text-decoration:underline;text-underline-offset:3px}',
+      '.hm-reviews .hm-avatar{background:'+N+'}'
+    ].join('')));
   }
   function buildReviews(){
     if (!CFG.reviewsEnabled || !isHome()) return;
-    var source = CFG.REVIEWS.slice(), etharSec = null;
+    var extra = CFG.REVIEWS.slice(), etharSec = null;
     if (CFG.ethar && CFG.ethar.section && CFG.ethar.item){
       etharSec = document.querySelector(CFG.ethar.section);
       if (etharSec){
-        var seen = {};
+        var seen = {}, own = [];
         etharSec.querySelectorAll(CFG.ethar.item).forEach(function(it){
           var nameEl = CFG.ethar.name ? it.querySelector(CFG.ethar.name) : null, textEl = CFG.ethar.text ? it.querySelector(CFG.ethar.text) : null;
           var text = (textEl ? textEl.textContent : it.textContent).trim().replace(/\s+/g,' ');
           if (!text || seen[text]) return; seen[text] = 1;            /* إيثار يكرر العناصر في السلايدر */
           var imgEl = it.querySelector('img'), img = imgEl && imgEl.getAttribute('src') && !/placeholder|no-image|default/i.test(imgEl.src) && imgEl.naturalWidth > 2 ? imgEl.src : '';
-          source.push({ name: nameEl ? nameEl.textContent.trim() : '', stars: 5, text: text, img: img });
+          own.push({ name: nameEl ? nameEl.textContent.trim() : '', stars: 5, text: text, img: img });
         });
+        if (CFG.reviewsKeepEthar) extra = extra.concat(shuffle(own, seeded(Math.floor(Date.now()/(7*86400000)))));   /* الخلط الأسبوعي لآراء القالب فقط */
       }
     }
     var sec = el('section','hm-reviews'); sec.setAttribute('dir','rtl');
     sec.innerHTML = '<h2>'+esc(CFG.reviewsTitle)+'</h2><div class="hm-track-wrap"><div class="hm-track"></div></div><div class="hm-dots"></div>'+
       (CFG.reviewsLink ? '<div class="hm-more"><a href="'+esc(CFG.reviewsLink)+'"><span>★</span><span>المزيد من التقييمات</span></a></div>' : '');
-    if (etharSec){ etharSec.parentNode.insertBefore(sec, etharSec); etharSec.style.display = 'none'; } else { mount(CFG.reviewsTarget, sec); }
+    if (etharSec){ etharSec.parentNode.insertBefore(sec, etharSec); } else { mount(CFG.reviewsTarget, sec); }
     if (!CFG.donationsTarget || CFG.donationsTarget === 'after-reviews') { CFG._afterReviews = sec; }
-    var track = sec.querySelector('.hm-track'), dots = sec.querySelector('.hm-dots');
-    var week = Math.floor(Date.now()/(7*86400000));
-    var shown = shuffle(source, seeded(week)).slice(0, CFG.reviewsPerWeek);
-    if (!shown.length){ sec.remove(); if (etharSec) etharSec.style.display = ''; CFG._afterReviews = null; return; } /* لا تقييمات = لا صندوق (منارات) */
-    function stars(n){ var s=''; for(var k=1;k<=5;k++) s+='<span'+(k>n?' class="off"':'')+'>★</span>'; return s; }
-    shown.forEach(function(rv){
-      track.appendChild(el('article','hm-card','<div class="hm-top"><div class="hm-stars">'+stars(rv.stars||5)+'</div><span class="hm-quote">”</span></div>'+
-        '<p class="hm-text">"'+esc(rv.text)+'"</p><div class="hm-who">'+avatar(rv)+'<span class="hm-name">'+esc(rv.name||'فاعل خير')+'</span>'+(rv.date?'<span class="hm-date">'+esc(rv.date)+'</span>':'')+'</div>'));
-    });
-    var cards = track.children, idx = 0, timer;
-    function perView(){ var w=innerWidth; return w<=600?1:w<=1024?2:4; }
-    function pages(){ return Math.max(1, cards.length-perView()+1); }
-    function go(n){ idx=(n+pages())%pages(); var cw=cards[0].offsetWidth, gap=parseFloat(getComputedStyle(track).columnGap)||24; track.style.transform='translateX('+(idx*(cw+gap))+'px)';
-      for(var c=0;c<cards.length;c++) cards[c].classList.toggle('is-active',c===idx); for(var d=0;d<dots.children.length;d++) dots.children[d].classList.toggle('on',d===idx); }
-    function buildDots(){ dots.innerHTML=''; for(var p=0;p<pages();p++){ var b=el('button'); b.setAttribute('aria-label','تقييم '+(p+1)); b.onclick=(function(p){return function(){go(p);restart();};})(p); dots.appendChild(b);} }
-    function restart(){ clearInterval(timer); timer=setInterval(function(){go(idx+1);},CFG.reviewsAutoMs); }
-    track.parentNode.addEventListener('mouseenter',function(){clearInterval(timer);}); track.parentNode.addEventListener('mouseleave',restart);
-    addEventListener('resize',function(){buildDots();go(0);}); buildDots(); go(0); restart();
+    RV.sec = sec; RV.etharSec = etharSec; RV.extra = extra;
+    rvStyle();
+    var wrap = sec.querySelector('.hm-track-wrap');
+    wrap.addEventListener('mouseenter', function(){ clearInterval(RV.timer); }); wrap.addEventListener('mouseleave', rvRestart);
+    addEventListener('resize', function(){ if (RV.cards && RV.cards.length){ rvDots(); rvGo(0); } });   /* مستمع واحد فقط */
+    /* من المتصفح أولاً: نتيجة حديثة = بلا طلب. أقدم = تُعرض ثم نحدّثها */
+    var c = CFG.reviewsLive ? rvCacheGet() : null, age = c ? (Date.now() - c.t) / 60000 : 1e9;
+    if (c && age <= (CFG.reviewsStaleMaxMin || 60)) { try { RV.live = rvFromCache(c.items); } catch(e){} }
+    rvPaint();
+    if (!CFG.reviewsLive || (c && age <= (CFG.reviewsCacheMin || 10))) return;
+    var prods = rvProducts(rvDomProducts(), CFG.reviewProducts); if (!prods.length) return;
+    rvLoadAll(prods, function(u, o){ return fetch(u, o); }).then(function(r){
+      if (!r || !r.ok) return;                                       /* كل الطلبات فشلت: نترك ما هو ظاهر */
+      var next = r.items;
+      if (r.ok < r.n){                                               /* فشل جزئي: ندمج مع الظاهر ولا نكتب الكاش */
+        next = rvMerge(RV.live.concat(r.items), CFG.reviewsMax || CFG.reviewsPerWeek || 12);
+      } else rvCachePut(r.items);
+      if (JSON.stringify(next) !== JSON.stringify(RV.live)){ RV.live = next; rvPaint(); }
+    }).catch(function(){});
   }
 
   /* ===================== 2) آخر التبرعات والإهداءات ===================== */
