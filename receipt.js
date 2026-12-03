@@ -394,6 +394,73 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     })();
   }
 
+  /* MN-THX-TITLE (2026-12-04): صفحة الشكر الأولى بعد التبرع فقط.
+     شارة صح بلون منارات فوق العنوان، وحذف سطر «شكراً لقيامك بالتبرع»، وتصحيح «إستلام» إلى «استلام».
+     لا تلمس .mnr-card ولا .mng-* ولا نافذة «شكراً لتبرعك»، ولا تؤخر التحويل. إن لم تجد العنوان لا تفعل شيئاً.
+     الشارة للزينة فقط (aria-hidden)، والحركة بالـCSS وتتوقف عند prefers-reduced-motion. تتكرر بأمان: علامة data-mn-thx. */
+  function thanksTitle() {
+    if (!/\/(?:order-completed\/[A-Za-z0-9]{6,24}\/invoice|o\/[A-Za-z0-9]{6,24}\/inv)/.test(location.pathname)) return;
+    if (location.hash === '#hadiya-complete') return;
+    var de = document.documentElement;
+    if (de.getAttribute('data-mn-thx') === location.pathname) return;
+    de.setAttribute('data-mn-thx', location.pathname);
+    var SOFT = '#E0F5F3', LINE_OFF = 'شكرا لقيامك بالتبرع', T0 = Date.now(), tm = 0, mo = null, noBadge = false;
+    function nz(s) {   /* نطابق بلا تشكيل ولا همزات حتى لا يضيع النص بسبب شكل الحرف */
+      return String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[\u0623\u0625\u0622]/g, '\u0627').replace(/\s+/g, ' ').replace(/[\s.!\u060C:\u061B]+$/, '').replace(/^\s+/, '');
+    }
+    function css() {
+      if (document.getElementById('mn-thx-css')) return;
+      var s = el('style'); s.id = 'mn-thx-css';
+      s.textContent = [
+        '.order-completed-content .mn-thx-t{display:block!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;flex:0 0 100%!important;align-self:stretch!important;justify-self:stretch!important;text-align:center!important;font-size:clamp(24px,7.5vw,30px)!important;line-height:1.35!important;color:' + NAVY + '!important}',
+        '.order-completed-content .mn-thx-host{flex-wrap:wrap!important;justify-content:center!important;width:100%!important;max-width:100%!important;flex-basis:100%!important;align-self:stretch!important;justify-self:stretch!important;box-sizing:border-box!important;text-align:center!important}',
+        '.mn-thx-badge{display:block;width:100%;margin:0 0 14px;padding:1px 0 0;line-height:0;text-align:center}',
+        '.mn-thx-c{position:relative;width:64px;height:64px;margin:12px auto 0;border-radius:50%;background:' + NAVY + ';box-shadow:0 0 0 10px ' + SOFT + ',0 0 0 11px rgba(5,37,96,.14);display:flex;align-items:center;justify-content:center;animation:mn-thx-pop .5s cubic-bezier(.2,.8,.2,1) both}',
+        '.mn-thx-c::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid ' + NAVY + ';opacity:0;animation:mn-thx-halo 1.8s .9s ease-out 2 both}',
+        '.mn-thx-c svg{display:block;width:32px;height:32px}',
+        '.mn-thx-c path{stroke-dasharray:24;stroke-dashoffset:0;animation:mn-thx-draw .45s .35s ease-out both}',
+        '.mn-thx-hide{display:none!important}',
+        '@keyframes mn-thx-pop{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}',
+        '@keyframes mn-thx-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}',
+        '@keyframes mn-thx-halo{from{opacity:.35;transform:scale(1)}to{opacity:0;transform:scale(1.5)}}',
+        '@media (prefers-reduced-motion:reduce){.mn-thx-c,.mn-thx-c::after,.mn-thx-c path{animation:none!important}}'
+      ].join('\n');
+      document.head.appendChild(s);
+    }
+    function apply() {
+      var hs = document.querySelectorAll('.order-completed-content h1'), h1 = null;
+      for (var k = 0; k < hs.length; k++) if (hs[k].getClientRects().length) { h1 = hs[k]; break; }   /* أول عنوان ظاهر */
+      if (!h1 || h1.closest('.mnr-card,[class*="mng-"]')) return;
+      var ht = nz(h1.textContent);
+      if (!/\u062A\u0645 \u0627\u0633\u062A\u0644\u0627\u0645/.test(ht) || /(^| )\u0644\u0645 /.test(ht)) return;   /* ليس «تم استلام…» (أو فيه «لم»): لا نفعل شيئاً */
+      css();
+      h1.setAttribute('data-mn-thx', '1');
+      h1.classList.add('mn-thx-t');   /* العنوان والشارة في وسط الصفحة */
+      var hp = h1.parentElement;
+      if (hp && hp.closest('.order-completed-content') && !hp.classList.contains('order-completed-content')) hp.classList.add('mn-thx-host');
+      var w = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) if (n.nodeValue.indexOf('\u0625\u0633\u062A\u0644\u0627\u0645') > -1) n.nodeValue = n.nodeValue.replace(/\u0625\u0633\u062A\u0644\u0627\u0645/g, '\u0627\u0633\u062A\u0644\u0627\u0645');
+      if (!noBadge && !document.querySelector('.mn-thx-badge')) {
+        var b = el('span', 'mn-thx-badge'), c = el('span', 'mn-thx-c');
+        b.setAttribute('data-mn-thx', 'badge'); b.setAttribute('aria-hidden', 'true');
+        c.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        b.appendChild(c); h1.insertBefore(b, h1.firstChild);   /* داخل العنوان نفسه: لا تغيّر تخطيط ما حوله ولا تحمل نصاً */
+        if (h1.scrollHeight > h1.clientHeight + 2) { b.remove(); noBadge = true; }   /* العنوان لا يتسع لها (ارتفاع ثابت): نتركه كما هو */
+      }
+      var els = (h1.closest('.order-completed-content') || document.body).querySelectorAll('p,span,div,small,h2,h3,h4,h5,h6,li');
+      for (var i = 0; i < els.length; i++) {
+        var e = els[i];
+        if (e.children.length || e.classList.contains('mn-thx-hide') || e.closest('.mnr-card,.mn-thx-badge,[class*="mng-"],[class*="mnr-"]')) continue;
+        if (nz(e.textContent) === LINE_OFF) { e.classList.add('mn-thx-hide'); e.setAttribute('data-mn-thx', 'hide'); }
+      }
+    }
+    function stop() { if (mo) { try { mo.disconnect(); } catch (e) {} mo = null; } }
+    function tick() { if (tm) return; tm = setTimeout(function () { tm = 0; try { apply(); } catch (e) {} if (Date.now() - T0 > 15000) stop(); }, 120); }
+    try { apply(); } catch (e) {}
+    try { mo = new MutationObserver(tick); mo.observe(document.body, {childList: true, subtree: true, characterData: true}); } catch (e) {}
+    setTimeout(stop, 15000);
+  }
+
   window.MNReceipt = {open: open, verify: verifyPage};
 
   function route() {
@@ -402,6 +469,7 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
     if (location.pathname === '/account-orders') { ordersPage(); return; }
     var ord = orderFromPath(location.pathname);
     if (ord) card(ord);
+    try { thanksTitle(); } catch (e) {}
   }
 
   /* «طلباتي وإيصالاتي»: زر «الإيصال» بجانب «مشاهدة» في كل تبرع (2026-11-25) */
