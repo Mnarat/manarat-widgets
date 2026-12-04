@@ -1234,3 +1234,22 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
     }
   } catch (e) {}
 })();
+
+/* MN-BANK-BOX — صندوق بيانات التحويل البنكي: يحمّل bank-box.js من نفس الـcommit */
+(function () {
+  try {
+    var s = document.currentScript && document.currentScript.src;
+    if (!s) {
+      var all = document.getElementsByTagName('script');
+      for (var i = all.length - 1; i >= 0; i--) {
+        if (/manarat-widgets[^\/]*\/manarat-widgets\.js/.test(all[i].src || '')) { s = all[i].src; break; }
+      }
+    }
+    if (!s || window.__mnBankLoad) return;
+    window.__mnBankLoad = 1;
+    var g = document.createElement('script');
+    g.src = s.split('?')[0].replace(/manarat-widgets\.js$/, 'bank-box.js');
+    g.async = true;
+    (document.head || document.documentElement).appendChild(g);
+  } catch (e) { /* لا يوقف باقي الودجات */ }
+})();
