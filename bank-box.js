@@ -1,7 +1,7 @@
 /* =========================================================
-   MN-BANK-BOX v4 (منارات — مرن بعرض الحاوية + fit) — صندوق بيانات التحويل البنكي (مطابق لصورة عبدالله 2026-12-04)
-   يعمل فقط على صفحة المشروع، وفقط إذا وُجدت في خلية بإطار #E8ECEB
-   الفقرات الثلاث بالضبط: «مصرف الراجحي» ورقم الحساب والآيبان.
+   MN-BANK-BOX v5 (منارات — مرن بعرض الحاوية + تعرّف بالنص) — صندوق بيانات التحويل البنكي (مطابق لصورة عبدالله 2026-12-04)
+   يعمل فقط على صفحة المشروع، ويتعرف على الخلية من نصها (v5): لا يشترط إطار #E8ECEB.
+   الفقرات الثلاث بالضبط: «مصرف الراجحي» ورقم الحساب والآيبان، داخل الخلية نفسها (لا خلية متداخلة).
    القياسات من الصورة الهدف (بطاقة 507px):
      حشوة 26، شعار 92px وبعده عن حافة المحتوى اليمنى 16، اسم المصرف 22px عريض،
      اسم المشروع 18px عريض يسار، فاصل #EEF1F0، سطر اسم الحساب بين الطرفين،
@@ -22,10 +22,10 @@
     var ICON_OK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg>';
 
     function addCss() {
-      if (document.getElementById('hm-bank-css2')) return;
+      if (document.getElementById('mn-bank-css2')) return;
       var C = 'td.hm-bk-card ';
       var st = document.createElement('style');
-      st.id = 'hm-bank-css2';
+      st.id = 'mn-bank-css2';
       st.textContent =
         /* الجدول والبطاقة */
         'table.hm-bk-table{border-collapse:separate!important;border-spacing:0!important;table-layout:fixed!important;width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;border:0!important;background:transparent!important}' +
@@ -150,11 +150,13 @@
       for (var i = 0; i < tds.length; i++) {
         var td = tds[i];
         if (td.getAttribute('data-hm-bank')) continue;
-        var cs = getComputedStyle(td);
-        if (cs.borderTopColor !== 'rgb(232, 236, 235)') continue;
+        /* v5: التعرف بالنص لا بلون الإطار، فلا تسقط البطاقة إن أعاد محرر زد كتابة تنسيق الخلية */
+        var tx = norm(td.textContent);
+        if (tx.indexOf(BRAND) === -1 || tx.indexOf(ACC) === -1) continue;
         var ps = td.querySelectorAll('p');
         var pAcc = null, pIban = null, pBrand = null, k, t;
         for (k = 0; k < ps.length; k++) {
+          if (ps[k].closest && ps[k].closest('td') !== td) continue;
           t = norm(ps[k].textContent);
           if (t === ACC) pAcc = ps[k];
           else if (t === IBAN) pIban = ps[k];
@@ -168,6 +170,7 @@
         if (tb) addCls(tb, 'hm-bk-table');
         for (k = 0; k < ps.length; k++) {
           var p = ps[k];
+          if (p.closest && p.closest('td') !== td) continue;
           if (p === pAcc || p === pIban || p === pBrand) continue;
           t = norm(p.textContent);
           if (!t) { if (!p.querySelector('img')) addCls(p, 'hm-bk-empty'); continue; }
