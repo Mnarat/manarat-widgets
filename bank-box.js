@@ -220,3 +220,125 @@
     var iv = setInterval(function () { tries++; try { run(); fit(); } catch (e) {} if (tries >= 12) clearInterval(iv); }, 700);
   } catch (e) { /* لا يوقف باقي الودجات */ }
 })();
+
+/* ==== mn-bk-fold: طي صندوق التحويل البنكي لكل الزوار ==== */
+;(function () {
+  'use strict';
+  var d = document, root = d.documentElement;
+  if (!d.querySelectorAll || !root.classList || root.getAttribute('data-mn-bk-fold')) return;
+  root.setAttribute('data-mn-bk-fold', '1');
+
+  var WAIT = 'mn-bk-fold-wait', HIDE = 'mn-bk-fold-hide', BTN = 'mn-bk-fold-btn';
+  var T_CLOSED = 'تفضّل التحويل البنكي؟', T_HINT = 'اضغط هنا', T_OPEN = 'إخفاء التحويل البنكي';
+  var n = 0, timer = null, mo = null;
+
+  // صمام أمان: أي خطأ = يظهر الصندوق كما كان
+  function done() {
+    root.classList.remove(WAIT);
+    if (mo) { mo.disconnect(); mo = null; }
+  }
+
+  var S = 'button.' + BTN;
+  var LOOK = '{display:flex!important;align-items:center;justify-content:center;gap:8px;' +
+    'width:100%!important;box-sizing:border-box!important;margin:16px 0!important;padding:14px 16px!important;' +
+    'background:#052560!important;background-image:none!important;color:#fff!important;' +
+    'border:0!important;border-radius:12px!important;font:inherit;font-size:16px!important;' +
+    'font-weight:700!important;line-height:1.4!important;cursor:pointer;opacity:1!important;' +
+    'box-shadow:none!important;filter:none!important;transform:none!important;' +
+    'text-decoration:none!important;-webkit-appearance:none;appearance:none;' +
+    '-webkit-tap-highlight-color:transparent}';
+  var css =
+    '.' + HIDE + '{display:none!important}' +
+    'html.' + WAIT + ' table.hm-bk-table:not([data-mn-fold]){display:none!important}' +
+    S + ',' + S + ':hover,' + S + ':focus,' + S + ':active' + LOOK +
+    S + '::before,' + S + '::after{content:none!important}' +
+    S + ':focus{outline:3px solid #8FD9D2!important;outline-offset:2px}' +
+    S + ':focus:not(:focus-visible){outline:0!important}' +
+    S + ' .mn-bk-fold-hint{font-size:12px!important;font-weight:400!important;line-height:1.4!important}' +
+    S + ' .mn-bk-fold-arrow{display:inline-block;transition:transform .2s}' +
+    S + '[aria-expanded="true"] .mn-bk-fold-arrow{transform:rotate(180deg)}' +
+    '@media (max-width:350px){' + S + ',' + S + ':hover,' + S + ':focus,' + S + ':active{font-size:14px!important;gap:5px!important;padding:14px 8px!important}' + S + ' .mn-bk-fold-hint{font-size:11px!important}}';
+
+  try {
+    root.classList.add(WAIT);
+    var st = d.createElement('style');
+    st.id = 'mn-bk-fold-css';
+    st.appendChild(d.createTextNode(css));
+    (d.head || root).appendChild(st);
+  } catch (e) { done(); return; }
+
+  function fold(t) {
+    t.setAttribute('data-mn-fold', '1');
+    if (!t.id) t.id = 'mn-bk-fold-t' + (++n);
+
+    var h = t.previousElementSibling;
+    if (!(h && h.tagName === 'H3' && (h.textContent || '').indexOf('التحويل البنكي') > -1)) h = null;
+
+    var b = d.createElement('button');
+    b.type = 'button';
+    b.className = BTN;
+    b.setAttribute('aria-controls', t.id);
+    var tx = d.createElement('span');
+    var ar = d.createElement('span');
+    ar.className = 'mn-bk-fold-arrow';
+    ar.setAttribute('aria-hidden', 'true');
+    ar.textContent = '▾';
+    /* «اضغط هنا» أصغر من باقي الزر (طلب عبدالله 2026-12-16) */
+    var sm = d.createElement('span');
+    sm.className = 'mn-bk-fold-hint';
+    b.appendChild(tx);
+    b.appendChild(sm);
+    b.appendChild(ar);
+
+    function set(open) {
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      tx.textContent = open ? T_OPEN : T_CLOSED;
+      sm.textContent = open ? '' : T_HINT;
+      sm.style.display = open ? 'none' : '';
+      t.classList[open ? 'remove' : 'add'](HIDE);
+      if (h) h.classList[open ? 'remove' : 'add'](HIDE);
+      // بعد الفتح: نطلب من الصندوق يعيد ضبط حجم الأرقام لعرض الشاشة
+      if (open) {
+        try { window.dispatchEvent(new Event('resize')); } catch (e) {
+          try { var ev = d.createEvent('UIEvents'); ev.initUIEvent('resize', true, false, window, 0); window.dispatchEvent(ev); } catch (e2) {}
+        }
+      }
+    }
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      set(b.getAttribute('aria-expanded') !== 'true');
+    });
+
+    b._mnT = t; b._mnH = h;
+    var first = h || t;
+    first.parentNode.insertBefore(b, first);
+    set(false);
+  }
+
+  function run() {
+    try {
+      var i, bs = d.querySelectorAll(S), ts;
+      for (i = 0; i < bs.length; i++) {
+        if (!bs[i]._mnT || !root.contains(bs[i]._mnT)) {
+          if (bs[i]._mnH) bs[i]._mnH.classList.remove(HIDE);
+          if (bs[i].parentNode) bs[i].parentNode.removeChild(bs[i]);
+        }
+      }
+      ts = d.querySelectorAll('table.hm-bk-table:not([data-mn-fold])');
+      for (i = 0; i < ts.length; i++) if (ts[i].parentNode) fold(ts[i]);
+    } catch (e) { done(); }
+  }
+
+  run();
+  d.addEventListener('DOMContentLoaded', run);
+  if (window.MutationObserver) {
+    try {
+      mo = new MutationObserver(function () {
+        clearTimeout(timer);
+        timer = setTimeout(run, 80);
+      });
+      mo.observe(root, { childList: true, subtree: true });
+    } catch (e) { mo = null; }
+  }
+  setTimeout(function () { run(); done(); }, 20000);
+})();

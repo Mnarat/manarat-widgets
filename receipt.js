@@ -306,7 +306,8 @@ var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],
   function getReceipt(order) {
     if (!cache[order]) {
       cache[order] = post({a: 'receipt', o: order});
-      cache[order].catch(function () { delete cache[order]; });
+      /* لا نحفظ الرد الفاشل: الضغطة التالية تسأل من جديد (من هامة) */
+      cache[order].then(function (j) { if (!j || !j.ok) delete cache[order]; }, function () { delete cache[order]; });
     }
     return cache[order];
   }

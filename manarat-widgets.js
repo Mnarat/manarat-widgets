@@ -1,3 +1,31 @@
+/* MN-GEO-BLOCK 2026-12-16 (من هامة 240، طلب عبدالله): زوار مصر واليمن يرون رسالة بدل الموقع. لا يعمل في السلة والدفع والحساب وصفحات الإيصال والإهداء. للإيقاف: احذف هذه الكتلة. */
+(function(){try{
+var p=location.pathname,h=location.hash||'';
+if(/^\/(?:[a-z]{2}\/)?(?:checkout|payment|cart|auth|order-completed|orders|o|account-[a-z-]+|thank[a-z-]*)(?:\/|$)/i.test(p))return;
+if(h.indexOf('#receipt=')===0||h.indexOf('#hadiya')===0)return;
+var K='mnCC';
+function show(){
+if(document.getElementById('mn-geo-block'))return;
+var s=document.createElement('style');
+s.textContent='html.mn-geo,html.mn-geo body{overflow:hidden!important}html.mn-geo body>*:not(#mn-geo-block){display:none!important}';
+(document.head||document.documentElement).appendChild(s);
+document.documentElement.classList.add('mn-geo');
+var d=document.createElement('div');d.id='mn-geo-block';d.setAttribute('role','alert');
+d.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:inherit;direction:rtl';
+var a=document.createElement('div');a.textContent='جمعية منارات مكة للعناية بالمساجد';a.style.cssText='font-size:15px;color:#666;margin-bottom:10px';
+var t=document.createElement('div');t.textContent='عذراً، المتجر غير متاح حالياً';t.style.cssText='font-size:24px;font-weight:600;color:#052560';
+d.appendChild(a);d.appendChild(t);
+document.body.appendChild(d);
+}
+function apply(c){if(c==='EG'||c==='YE'){if(document.body)show();else document.addEventListener('DOMContentLoaded',show);}}
+var c=null;try{c=sessionStorage.getItem(K);}catch(e){}
+if(c){apply(c);return;}
+var x=new XMLHttpRequest();
+x.open('GET','/cdn-cgi/trace',true);
+x.timeout=8000;
+x.onload=function(){if(x.status!==200)return;var m=/(?:^|\n)loc=([A-Z]{2})(?:\n|$)/.exec(x.responseText||'');if(m){try{sessionStorage.setItem(K,m[1]);}catch(e){}apply(m[1]);}};
+x.send();
+}catch(e){}})();
 /* MN-BLOGS-REDIRECT: /blogs (صفحة زد الفارغة) تذهب إلى الرئيسية؛ صفحات /blogs/... لا تتأثر */
 try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}catch(e){}
 /* ============================================================
@@ -720,70 +748,82 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
-/* ============================================================
-   MN-TEXT-FIX — يصحح همزات وإملاء نصوص الثيم بعد تحميل الصفحة
-   يبدّل النص الكامل فقط إذا طابق النص الخاطئ تماماً (بعد حذف المسافات حوله).
-   لا يلمس نصوص المتبرعين ولا الأوصاف. يراقب الصفحة 30 ثانية ثم يتوقف.
-   الإيقاف السريع: احذف هذا الجزء.
-   ============================================================ */
-(function(){
+/* MN-TEXT-FIX v2 2026-12-16 (من هامة 275): تصحيح نصوص القالب الثابتة في كل الصفحات.
+   يطابق النص كاملاً فقط ويراقب ما يُضاف بعد التحميل. لا يلمس نصوص المتبرعين ولا الأوصاف. */
+(function () {
+  'use strict';
+  if (window.__mnTextFix) return;
+  var FIX = {
+    'تبرع الان': 'تبرع الآن',
+    'ادخل المبلغ': 'أدخل المبلغ',
+    'او ادخل مبلغ اخر': 'أو أدخل مبلغاً آخر',
+    'اضف تقييم': 'أضف تقييماً',
+    'ارسل تعلقيك': 'أرسل تعليقك',
+    'تم اكتمال الحالة و الحمد لله': 'تم اكتمال الحالة والحمد لله',
+    'الاقسام': 'الأقسام',
+    'الاسئلة الشائعة': 'الأسئلة الشائعة',
+    'عذرا لم نجد تبرعات تطابق كلمات البحث المدخله': 'عذراً، لم نجد تبرعات تطابق كلمات البحث المدخلة',
+    'ارفاق رسالة:': 'إرفاق رسالة:',
+    'ارفاق رسالة': 'إرفاق رسالة',
+    'اغلاق': 'إغلاق',
+    'إستبدل نقاطك بمكافات': 'استبدل نقاطك بمكافآت',
+    'إعرف المزيد': 'اعرف المزيد',
+    'الاكثر تداولاً': 'الأكثر تداولاً',
+    'الاكثر تداولا': 'الأكثر تداولاً',
+    'الأقل سعر': 'الأقل سعراً',
+    'الأعلى سعر': 'الأعلى سعراً',
+    'تسجيل دخول': 'تسجيل الدخول',
+    'ادخل مبلغ آخر': 'أدخل مبلغاً آخر',
+    'اجمالي التبرعات': 'إجمالي التبرعات',
+    'السلة فارغه!': 'السلة فارغة!'
+  };
+  var ATTRS = ['placeholder', 'aria-label', 'title', 'value'];
+  var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, TITLE: 1 };
+  var hits = window.__mnTextFix = {};
+  function fixed(s, keepSpace) {
+    if (!s || s.length > 400) return null;
+    var k = s.replace(/\s+/g, ' ').trim();
+    if (!k || k.length > 60 || !Object.prototype.hasOwnProperty.call(FIX, k)) return null;
+    hits[k] = (hits[k] || 0) + 1;
+    return keepSpace ? s.match(/^\s*/)[0] + FIX[k] + s.match(/\s*$/)[0] : FIX[k];
+  }
+  function fixText(n) {
+    var p = n.parentNode;
+    if (p && SKIP[p.nodeName]) return;
+    var r = fixed(n.nodeValue, true);
+    if (r !== null && r !== n.nodeValue) n.nodeValue = r;
+  }
+  function fixAttrs(el) {
+    for (var i = 0; i < ATTRS.length; i++) {
+      var a = ATTRS[i];
+      if (a === 'value' && !(el.nodeName === 'INPUT' && /^(button|submit|reset)$/i.test(el.type))) continue;
+      var v = el.getAttribute(a);
+      if (!v) continue;
+      var r = fixed(v, false);
+      if (r !== null && r !== v) { el.setAttribute(a, r); if (a === 'value') el.value = r; }
+    }
+  }
+  function scan(root) {
+    if (root.nodeType === 3) return fixText(root);
+    if (root.nodeType !== 1 || SKIP[root.nodeName]) return;
+    fixAttrs(root);
+    var els = root.querySelectorAll('[placeholder],[aria-label],[title],input[value]');
+    for (var i = 0; i < els.length; i++) fixAttrs(els[i]);
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) fixText(n);
+  }
   try {
-    var MAP = {
-      'تبرع الان': 'تبرع الآن',
-      'ادخل مبلغ آخر': 'أدخل مبلغاً آخر',
-      'اضف تقييم': 'أضف تقييماً',
-      'ارسل تعلقيك': 'أرسل تعليقك',
-      'اجمالي التبرعات': 'إجمالي التبرعات',
-      'السلة فارغه!': 'السلة فارغة!',
-      'الاكثر تداولاً': 'الأكثر تداولاً',
-      'اغلاق': 'إغلاق'
-    };
-    var ATTRS = ['placeholder', 'aria-label', 'title'];
-    var SEL = 'a,button,span,label,h1,h2,h3,h4,h5,h6,nav,li,input,textarea';
-    function trim(s){ return s.replace(/^\s+|\s+$/g, ''); }
-    function norm(s){ return trim(s).replace(/\s+/g, ' '); }
-    function fixNode(el){
-      try {
-        for (var a = 0; a < ATTRS.length; a++) {
-          var v = el.getAttribute && el.getAttribute(ATTRS[a]);
-          if (v) {
-            var vk = norm(v);
-            if (MAP.hasOwnProperty(vk)) el.setAttribute(ATTRS[a], MAP[vk]);
-          }
-        }
-        if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') return;
-        for (var n = el.firstChild; n; n = n.nextSibling) {
-          if (n.nodeType !== 3) continue;
-          var raw = trim(n.nodeValue);
-          var k = raw.replace(/\s+/g, ' ');
-          if (k && MAP.hasOwnProperty(k)) n.nodeValue = n.nodeValue.replace(raw, MAP[k]);
-        }
-      } catch (e) {}
-    }
-    function run(){
-      try {
-        var list = document.querySelectorAll(SEL);
-        for (var i = 0; i < list.length; i++) fixNode(list[i]);
-      } catch (e) {}
-    }
-    var pending = false;
-    function schedule(){
-      if (pending) return;
-      pending = true;
-      setTimeout(function(){ pending = false; run(); }, 60);
-    }
-    function begin(){
-      run();
-      if (typeof MutationObserver === 'undefined') {
-        var c = 0, iv = setInterval(function(){ run(); if (++c >= 30) clearInterval(iv); }, 1000);
-        return;
+    scan(document.documentElement);
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        if (m.type === 'childList') { for (var j = 0; j < m.addedNodes.length; j++) scan(m.addedNodes[j]); }
+        else if (m.type === 'characterData') { fixText(m.target); }
+        else { fixAttrs(m.target); }
       }
-      var mo = new MutationObserver(schedule);
-      mo.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['placeholder', 'aria-label', 'title'] });
-      setTimeout(function(){ try { mo.disconnect(); } catch (e) {} run(); }, 30000);
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin); else begin();
-  } catch (e) {}
+    }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { scan(document.documentElement); });
+  } catch (e) { /* لا يوقف المتجر */ }
 })();
 
 /* HM-SCHEMA-FIX (2026-11-10) — تكملة بيانات الفرص لجوجل: شحن مجاني + لا استرجاع */
@@ -1252,4 +1292,175 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
     g.async = true;
     (document.head || document.documentElement).appendChild(g);
   } catch (e) { /* لا يوقف باقي الودجات */ }
+})();
+
+/* MN-HIDE-VIEWS 2026-12-16 (مثل هامة): إخفاء «يشاهد فرصة التبرع حاليا N متبرع»؛ الرقم عشوائي من القالب (100 إلى 200) وليس حقيقياً. */
+(function () {
+  try {
+    var s = document.createElement('style'); s.id = 'mn-hide-views';
+    s.textContent = '.views-container{display:none!important}';
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) { /* لا شيء */ }
+})();
+
+/* MN-CART-AMOUNT 2026-12-16 (من هامة 303): القالب يعيد رسم صفوف السلة بعد أي تغيير (مبلغ، حذف، «زِد أجرك»)
+   ولا يربط خانات المبلغ الجديدة، فيظهر المبلغ المكتوب ولا يُحفظ. نربطها بدالة القالب نفسها بعد كل رسم. */
+(function () {
+  if (!/^\/(?:(?:ar|en)\/)?cart(\/|$)/.test(location.pathname)) return;
+  var inputs = function () { return [].slice.call(document.querySelectorAll('.cart-donation-input')); };
+  var mark = function () { inputs().forEach(function (i) { i.__mnBound = 1; }); };
+  function rebind() {
+    try {
+      var all = inputs();
+      /* خانة مربوطة من قبل = لم يُعد الرسم، فلا نربط مرتين */
+      if (!all.length || all.some(function (i) { return i.__mnBound; })) return;
+      if (typeof window.setDonationFormInputListener === 'function') { window.setDonationFormInputListener(); mark(); }
+    } catch (e) { /* لا يوقف السلة */ }
+  }
+  function install() {
+    var orig = window.cartProductsHtmlChanged;
+    if (typeof orig !== 'function') return false;
+    if (orig.__mnAmt) return true;
+    mark();
+    var w = function () { var r = orig.apply(this, arguments); rebind(); return r; };
+    w.__mnAmt = 1;
+    window.cartProductsHtmlChanged = w;
+    return true;
+  }
+  var n = 0;
+  (function wait() { if (!install() && n++ < 100) setTimeout(wait, 150); })();
+})();
+
+/* MN-ALT 2026-12-16: alt للصور الفارغة — تحسين الوصول ومحركات البحث */
+(function(){
+  var GEN='جمعية منارات مكة للعناية بالمساجد';
+  function head(img){ var p=img.parentElement; for(var k=0;k<8&&p;k++){ var h=p.querySelector&&p.querySelector('h1,h2,h3'); if(h&&!h.contains(img)){ return (h.textContent||'').replace(/\s+/g,' ').trim(); } p=p.parentElement; } return ''; }
+  function fixAlt(){
+    var imgs=document.querySelectorAll('img');
+    for(var i=0;i<imgs.length;i++){
+      var im=imgs[i]; if((im.getAttribute('alt')||'').trim()) continue;
+      /* صور الزينة وأيقونات القالب الصغيرة تبقى بلا وصف */
+      if(im.getAttribute('aria-hidden')==='true' || (!im.getAttribute('src') && !im.getAttribute('data-src')) || (im.width && im.width<24)) continue;
+      var h=head(im), a=GEN;
+      if(im.closest('.img_slider_block')){ a=GEN+' - تبرع آمن وعطاء دائم'; }
+      else if(h.indexOf('الجهات الإشرافية')>-1){ a='شعار جهة إشرافية'; }
+      else if(h.indexOf('شركاء النجاح')>-1){ a='شعار شريك نجاح'; }
+      else if(h.indexOf('خيارات الدفع')>-1){ a='طرق الدفع المتاحة'; }
+      else if(h && h.length<80){ a=h; }
+      im.setAttribute('alt',a);
+    }
+  }
+  fixAlt();
+  document.addEventListener('DOMContentLoaded',fixAlt);
+  window.addEventListener('load',fixAlt);
+  if(window.MutationObserver){ var t; var mo=new MutationObserver(function(){ clearTimeout(t); t=setTimeout(fixAlt,200); }); mo.observe(document.documentElement,{childList:true,subtree:true}); setTimeout(function(){ mo.disconnect(); },30000); }
+})();
+
+/* MN-AMOUNT-CLIP 2026-12-16: همزات «أو أدخل مبلغاً آخر» كانت مقصوصة داخل الخانة (ارتفاع سطر القالب 18 لا يكفي خط Almarai) */
+(function () {
+  try {
+    var s = document.createElement('style'); s.id = 'mn-amount-clip';
+    s.textContent = 'input[name="quantity"]::placeholder,#quickDonationInput::placeholder{line-height:1.7!important;overflow:visible!important}';
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) { /* لا شيء */ }
+})();
+
+/* MN-SHARES-LOOK 2026-12-16 (فكرة هامة 261 و266، مكتوبة من جديد لمنارات): الاسم فوق والمبلغ تحته.
+   عمودان إذا كانت البطاقة واسعة، وعمود واحد (الاسم يميناً والمبلغ يساراً) إذا ضاقت، فلا يُقطع اسم ولا مبلغ.
+   لا يغيّر قيمة أي زر ولا يختار مبلغاً. ON=false يرجع الشكل القديم. */
+(function () {
+  'use strict';
+  var ON = true, MAX = 16, MIN = 12, NARROW = 215;
+  if (!ON || window.__mnShares) return; window.__mnShares = 1;
+  var B = 'html body .product-shares.mn-sh-b.mn-sh-b.mn-sh-b.mn-sh-b', L = B + ' label.custom-checkbox-label', P = 'html body .nt_pr .product-inner.pr .product-info ';
+  var CSS =
+    B + '{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;min-width:0!important;gap:10px!important;width:100%!important;max-width:none!important;margin:0 0 12px!important;padding:0!important;height:auto!important;align-content:start!important}' +
+    B + '.single{flex:0 0 100%!important}' + B + '.card-share{flex:0 0 auto!important}' +
+    B + ' .form-group{display:flex!important;grid-column:auto!important;width:auto!important;max-width:none!important;min-width:0!important;height:auto!important;min-height:0!important;flex:none!important;float:none!important;margin:0!important;padding:0!important}' +
+    B + ' .form-group:last-child:nth-child(odd),' + B + '.mn-sh-1 .form-group{grid-column:1/-1!important}' +
+    B + ' .checkbox-container{display:flex!important;flex:1 1 auto!important;min-width:0!important;position:relative!important;width:100%!important;margin:0!important;padding:0!important}' +
+    B + ' input[name="qnty_choose"]{position:absolute!important;top:0!important;left:0!important;width:100%!important;height:100%!important;margin:0!important;opacity:0!important;z-index:2!important;cursor:pointer!important;-webkit-appearance:none!important;appearance:none!important}' +
+    L + '{display:flex!important;align-items:center!important;justify-content:center!important;width:100%!important;min-width:0!important;height:auto!important;min-height:66px!important;margin:0!important;padding:8px 6px!important;border:1.5px solid #DDE5EA!important;border-radius:14px!important;background:#fff!important;box-shadow:none!important;text-align:center!important;white-space:normal!important;cursor:pointer!important}' +
+    L + '::before,' + L + '::after{display:none!important;content:none!important}' +
+    L + '>span{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;width:100%!important;min-width:0!important;margin:0!important;padding:0!important}' +
+    L + ' .mn-sn,' + L + ' .mn-sa{display:block!important;max-width:100%!important;white-space:nowrap!important;overflow:visible!important}' +
+    L + ' .mn-sn{color:#00746B!important;font-size:16px!important;font-weight:700!important;line-height:1.45!important}' +
+    L + ' .mn-sa{color:#4B5A66!important;font-size:15px!important;font-weight:400!important;line-height:1.4!important}' +
+    B + '.mn-sh-1 label.custom-checkbox-label{min-height:44px!important;padding:6px 10px!important}' +
+    B + '.mn-sh-1 label.custom-checkbox-label>span{flex-direction:row!important;justify-content:space-between!important;gap:6px!important}' +
+    B + '.mn-sh-2 label.custom-checkbox-label>span{flex-direction:column!important;justify-content:center!important;gap:0!important}' +
+    B + ' input[name="qnty_choose"]:focus-visible+label.custom-checkbox-label{outline:3px solid #8FD9D2!important;outline-offset:2px!important}' +
+    B + ' input[name="qnty_choose"]:checked+label.custom-checkbox-label{border-color:#052560!important;box-shadow:inset 0 0 0 1px #052560!important;background:#F3F6FB!important}' +
+    /* بطاقات بطول واحد: الأسهم تحت الوصف وصف التبرع أسفل البطاقة */
+    P + '.product-info-footer{margin-top:12px!important;padding-top:0!important;flex:1 1 auto!important;display:flex!important;flex-direction:column!important;justify-content:flex-start!important;align-items:stretch!important;min-height:0!important}' +
+    P + '.product-info-footer::before{content:""!important;display:block!important;order:2!important;flex:1 1 0!important;min-height:0!important}' +
+    P + '.product-info-footer .product-card-donation-form-container{order:3!important;flex:0 0 auto!important}';
+  function en(s) { return String(s || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); }
+  function sp(c, t) { var e = document.createElement('span'); e.className = c; e.textContent = t; return e; }
+  /* الاسم بلا المبلغ إن كُتب المبلغ في آخره («متر واحد 88 ريال» ← «متر واحد»). «29 ريال» أو «مساهمة 29 ريال» ← «مساهمة» */
+  function name(t, v) {
+    var n = en(t).replace(/[,٬،]/g, '').replace(new RegExp('\\s*[–—:|-]?\\s*(^|\\s)' + v + '\\s*(ريالاً|ريال|ر\\.?س\\.?|﷼)?\\s*$'), '').replace(/\s+/g, ' ').trim();
+    return n || 'مساهمة';
+  }
+  function look() {
+    var bs = document.querySelectorAll('.product-shares');
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i], ins = b.querySelectorAll('input[name="qnty_choose"]'), ok = 0;
+      if (!ins.length) continue;
+      for (var k = 0; k < ins.length; k++) {
+        var lb = ins[k].parentNode && ins[k].parentNode.querySelector('label');
+        if (!lb) continue;
+        if (lb.querySelector('.mn-sa')) { ok++; continue; }
+        var v = parseInt(en(ins[k].value), 10), t = (lb.textContent || '').replace(/\s+/g, ' ').trim();
+        if (!(v > 0) || !t) continue;
+        var h = lb.querySelector('span') || lb;
+        lb.setAttribute('data-mn-t', t); ins[k].setAttribute('aria-label', name(t, v) + ' ' + v + ' ريال'); h.textContent = '';
+        h.appendChild(sp('mn-sn', name(t, v))); h.appendChild(document.createTextNode(' ')); h.appendChild(sp('mn-sa', v + ' ريال'));
+        ok++;
+      }
+      if (ok === ins.length && !b.classList.contains('mn-sh-b')) b.classList.add('mn-sh-b');
+    }
+    fit(bs);
+  }
+  function over(b) {
+    var ls = b.querySelectorAll('label.custom-checkbox-label');
+    for (var i = 0; i < ls.length; i++) {
+      var h = ls[i].querySelector('span'), cs = getComputedStyle(ls[i]);
+      var room = ls[i].clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), a = h.querySelector('.mn-sn'), m = h.querySelector('.mn-sa');
+      if (!a || !m) continue;
+      var need = b.classList.contains('mn-sh-1') && !b.classList.contains('mn-sh-2') ? a.scrollWidth + m.scrollWidth + 6 : Math.max(a.scrollWidth, m.scrollWidth);
+      if (need > room + 1) return true;
+    }
+    return false;
+  }
+  function size(b, f) {
+    var a = b.querySelectorAll('.mn-sn'), m = b.querySelectorAll('.mn-sa'), i;
+    for (i = 0; i < a.length; i++) a[i].style.setProperty('font-size', f + 'px', 'important');
+    for (i = 0; i < m.length; i++) m[i].style.setProperty('font-size', Math.min(15, f) + 'px', 'important');
+  }
+  function shrink(b) { for (var f = MAX; ; f -= 0.5) { size(b, f); if (f <= MIN || !over(b)) break; } }
+  function fit(bs) {
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i];
+      if (!b.classList.contains('mn-sh-b') || !b.clientWidth) continue;
+      var key = b.clientWidth + '|' + b.textContent.length + '|' + fonts;
+      if (b.getAttribute('data-mn-fit') === key) continue;
+      /* الترتيب: عمودان، ثم عمود واحد، ثم عمود واحد والمبلغ تحت الاسم */
+      b.classList.remove('mn-sh-1'); b.classList.remove('mn-sh-2');
+      if (b.clientWidth < NARROW) b.classList.add('mn-sh-1');
+      shrink(b);
+      if (over(b) && !b.classList.contains('mn-sh-1')) { b.classList.add('mn-sh-1'); shrink(b); }
+      if (over(b)) { b.classList.add('mn-sh-2'); shrink(b); }
+      b.setAttribute('data-mn-fit', key);
+    }
+  }
+  var t = 0, fonts = 0;
+  function later() { if (!t) t = setTimeout(function () { t = 0; try { look(); } catch (e) { /* يبقى الشكل القديم */ } }, 60); }
+  try {
+    var st = document.createElement('style'); st.id = 'mn-shares-look'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st);
+    later();
+    document.addEventListener('DOMContentLoaded', later); window.addEventListener('load', later); window.addEventListener('resize', later);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fonts = 1; later(); });
+    new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
+  } catch (e) { /* لا يوقف الموقع */ }
 })();
