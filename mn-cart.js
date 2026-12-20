@@ -46,7 +46,7 @@
   var AJRAK_ON = true;
   /* فترة التجربة: القسم يظهر فقط لمن فتح رابطاً فيه mn_ajrak=1 (يُحفظ 7 أيام)، و mn_ajrak=0 يلغيه.
      بعد نجاح التجارب: AJRAK_GATE=false فيظهر للجميع. */
-  var AJRAK_GATE = true, AJRAK_KEY = 'mn_ajrak', AJRAK_TTL = 7 * 24 * 3600e3;
+  var AJRAK_GATE = false, AJRAK_KEY = 'mn_ajrak', AJRAK_TTL = 7 * 24 * 3600e3;
   function ajrakAllowed() {
     if (!AJRAK_GATE) return true;
     var s = location.search || '';
