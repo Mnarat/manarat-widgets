@@ -1464,3 +1464,100 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
     new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true });
   } catch (e) { /* لا يوقف الموقع */ }
 })();
+
+/* MN-NCNP-BAR 2026-12-20 (منقول من هامة HM-NCNP-BAR المعتمد، قالب manarat/38): الشريط الرسمي والنافذة بخط المركز الوطني
+   (IBM Plex Sans Arabic، ملفات woff2 في fonts/plex، رخصة OFL) وبأحجامه وسماكاته، ورمز المركز في أول سطر التسجيل.
+   الخط يُطبّق فقط بعد تحميله (الصنف mn-plex)؛ قبله يبقى الشريط كما كان. لا يعمل في الدفع والدخول. للإيقاف: ON = false */
+(function () {
+  var ON = true;
+  try {
+    var path = location.pathname.replace(/^\/(ar|en)(?=\/|$)/, '') || '/';
+    if (!ON || /^\/(checkout|payment|auth)(\/|$)/.test(path) || document.getElementById('mn-ncnp-bar')) return;
+    var me = document.currentScript && document.currentScript.src;
+    if (!me) { var sc = document.querySelector('script[src*="manarat-widgets.js"]'); me = sc && sc.src; }
+    if (!me || me.indexOf('manarat-widgets.js') < 0) return;
+    var base = me.replace(/manarat-widgets\.js(\?.*)?$/, '');
+    var AR = 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC';
+    var LA = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+    var ff = '';
+    [400, 500, 600].forEach(function (w) {
+      [['arabic', AR], ['latin', LA]].forEach(function (s) {
+        ff += '@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + base + 'fonts/plex/ibm-plex-sans-arabic-' + s[0] + '-' + w + '-normal.woff2) format("woff2");unicode-range:' + s[1] + '}';
+      });
+    });
+    var B = 'html body .hg-bar ', P = 'html.mn-plex body .hg-bar ';
+    var css = ff + [
+      /* رمز المركز: لا يعتمد على الخط */
+      B + '.hg-reg{display:block!;position:relative!;padding-inline-start:50px!}',
+      B + '.hg-reg>*:not(.mn-ncnp){display:inline!}',
+      B + '.hg-reg>a{margin-inline-start:6px!}',
+      B + '.mn-ncnp{display:block!;position:absolute!;inset-inline-start:16px!;top:50%!;transform:translateY(-50%)!;width:22px!;height:30px!;background:url(' + base + 'img/site/ncnp-mark.png) center/contain no-repeat!}',
+      /* زر «كيف تتحقق؟» بلا خلفية عند المرور أو اللمس، مثل المركز الوطني (القالب يلوّن الأزرار) */
+      B + '.hg-btn,' + B + '.hg-btn:hover,' + B + '.hg-btn:focus,' + B + '.hg-btn:active{background:none!;background-color:transparent!;color:#1B8354!;box-shadow:none!;border:0!}',
+      B + '.hg-btn:hover span,' + B + '.hg-btn:focus span,' + B + '.hg-btn:active span{color:#1B8354!}',
+      B + '.hg-btn:focus-visible{outline:2px solid #1B8354!;outline-offset:2px!}',
+      /* خط المركز وأحجامه بعد تحميل الخط فقط */
+      P + ',' + P + '*:not(i){font-family:"IBM Plex Sans Arabic",system-ui,sans-serif!}',
+      P + '.hg-title{font-size:14px!;font-weight:500!;line-height:20px!}',
+      P + '.hg-btn,' + P + '.hg-btn span{font-size:14px!;font-weight:400!;line-height:20px!}',
+      P + 'h4,' + P + 'h4 span{font-size:16px!;font-weight:600!;line-height:24px!}',
+      P + '.hg-box p{font-size:14px!;font-weight:400!;line-height:21px!}',
+      P + '.hg-reg,' + P + '.hg-reg *{font-size:14px!;font-weight:400!;line-height:24px!}',
+      /* الجوال سطر واحد: العبارة والزر بحجم واحد. مقيس في منارات: العبارة القصيرة 17.7em + الزر 4.8em+14px، وعلم 18 وفراغان 8، ورأس الشريط = الشاشة − 43؛ +6 أمان → 97 */
+      '@media (max-width:768.9px){' + P + '.hg-title{white-space:nowrap!}' + P + '.hg-btn span{white-space:nowrap!}}',
+      '@media (max-width:768.9px){' + P + '.hg-title,' + P + '.hg-btn span{font-size:min(14px,calc((100vw - 97px)/22.5))!}}',
+      '@supports (width:1cqi){@media (max-width:768.9px){' + P + '.hg-title,' + P + '.hg-btn span{font-size:min(14px,calc((100cqi - 97px)/22.5))!}}}',
+      /* سطر التسجيل سطر واحد دائماً (بعد تحميل الخط فقط؛ قبله يلتف كما كان). 18.2 = عرض «مسجلة لدى المركز الوطني برقم: 1000593700» بخط 1px (رقم منارات، 10 خانات مثل هامة)،
+         مقيس في المعاينة: الصندوق الداخلي = عرض الشريط − 94، والشريط = الشاشة − 15؛ +8 أمان → 102 (cqi) و117 (vw) */
+      P + '.hg-reg,' + P + '.hg-reg *{white-space:nowrap!}',
+      '@media (max-width:768.9px){' + P + '.hg-reg,' + P + '.hg-reg *{font-size:min(14px,max(10.5px,calc((100vw - 117px)/18.2)))!}}',
+      '@supports (width:1cqi){@media (max-width:768.9px){' + P + '.hg-reg,' + P + '.hg-reg *{font-size:min(14px,max(10.5px,calc((100cqi - 102px)/18.2)))!}}}'
+    ].join('\n').replace(/!(?=[;}])/g, '!important');
+    var st = document.createElement('style');
+    st.id = 'mn-ncnp-bar';
+    st.textContent = css;
+    (document.head || document.documentElement).appendChild(st);
+    if (document.fonts && document.fonts.load) {
+      Promise.all([
+        document.fonts.load('500 14px "IBM Plex Sans Arabic"', 'موقع'),
+        document.fonts.load('400 14px "IBM Plex Sans Arabic"', 'كيف'),
+        document.fonts.load('600 16px "IBM Plex Sans Arabic"', 'روابط')
+      ]).then(function (r) {
+        if (r.every(function (x) { return x && x.length; })) document.documentElement.classList.add('mn-plex');
+      }, function () { /* يبقى الخط الحالي */ });
+    }
+    /* عبارة أقصر على الجوال (مثل هامة HM-TOPBAR-PHRASE)؛ الكمبيوتر يبقى بالعبارة الكاملة */
+    var SHORT = 'موقع رسمي لجمعية أهلية مسجلة في السعودية';
+    var mq = window.matchMedia('(max-width:768.9px)'), full = null, k = 0;
+    var phrase = function () {
+      var t = document.querySelector('.hg-bar .hg-title');
+      if (!t) return false;
+      if (full === null) full = t.textContent;
+      var want = mq.matches ? SHORT : full;
+      if (t.textContent !== want) t.textContent = want;
+      return true;
+    };
+    (function waitT() { if (!phrase() && k++ < 200) setTimeout(waitT, 50); })();
+    if (mq.addEventListener) mq.addEventListener('change', phrase); else if (mq.addListener) mq.addListener(phrase);
+    var n = 0;
+    (function wait() {
+      var reg = document.querySelector('.hg-bar .hg-reg');
+      if (!reg) { if (n++ < 200) setTimeout(wait, 50); return; }
+      /* نص السطر مثل المركز الوطني: «مسجلة لدى المركز الوطني برقم:» ثم الرقم كما هو. النص الأصلي محفوظ في data-mn-full */
+      var REG = 'مسجلة لدى المركز الوطني برقم:';
+      for (var i = 0, c = reg.children; i < c.length; i++) {
+        var el = c[i];
+        if (el.tagName !== 'SPAN' || el.className === 'mn-ncnp' || el.hasAttribute('data-mn-full')) continue;
+        if (el.textContent.indexOf('المركز الوطني') < 0) continue;
+        el.setAttribute('data-mn-full', el.textContent);
+        el.textContent = REG;
+        break;
+      }
+      if (reg.querySelector('.mn-ncnp')) return;
+      var m = document.createElement('span');
+      m.className = 'mn-ncnp';
+      m.setAttribute('aria-hidden', 'true');
+      reg.insertBefore(m, reg.firstChild);
+    })();
+  } catch (e) { /* لا يوقف المتجر */ }
+})();
