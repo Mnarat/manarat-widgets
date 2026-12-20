@@ -1477,13 +1477,12 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
     if (!me) { var sc = document.querySelector('script[src*="manarat-widgets.js"]'); me = sc && sc.src; }
     if (!me || me.indexOf('manarat-widgets.js') < 0) return;
     var base = me.replace(/manarat-widgets\.js(\?.*)?$/, '');
-    var AR = 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC';
-    var LA = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
+    /* خط مصغّر (17KB للوزن: الحروف العربية والأرقام والعلامات، OFL)، نفس العنوان المكتوب في «كود Css الخاص» (MN-PLEX-HEAD).
+       font-display:block = لا يظهر الخط القديم؛ النص ينتظر الخط 3 ثوانٍ كحد أقصى. */
+    var FONTS = 'https://cdn.jsdelivr.net/gh/Mnarat/manarat-widgets@70e53d54bf326bfd14f71f16956e4984875d0f6a/fonts/plex-sub/';
     var ff = '';
     [400, 500, 600].forEach(function (w) {
-      [['arabic', AR], ['latin', LA]].forEach(function (s) {
-        ff += '@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + base + 'fonts/plex/ibm-plex-sans-arabic-' + s[0] + '-' + w + '-normal.woff2) format("woff2");unicode-range:' + s[1] + '}';
-      });
+      ff += '@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:' + w + ';font-display:block;src:url(' + FONTS + 'plex-' + w + '.woff2) format("woff2")}';
     });
     var B = 'html body .hg-bar ', P = 'html.mn-plex body .hg-bar ';
     var css = ff + [
@@ -1517,15 +1516,8 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
     st.id = 'mn-ncnp-bar';
     st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
-    if (document.fonts && document.fonts.load) {
-      Promise.all([
-        document.fonts.load('500 14px "IBM Plex Sans Arabic"', 'موقع'),
-        document.fonts.load('400 14px "IBM Plex Sans Arabic"', 'كيف'),
-        document.fonts.load('600 16px "IBM Plex Sans Arabic"', 'روابط')
-      ]).then(function (r) {
-        if (r.every(function (x) { return x && x.length; })) document.documentElement.classList.add('mn-plex');
-      }, function () { /* يبقى الخط الحالي */ });
-    }
+    if (document.fonts && document.fonts.load) { document.fonts.load('500 14px "IBM Plex Sans Arabic"', 'م1'); document.fonts.load('400 14px "IBM Plex Sans Arabic"', 'ك1'); }
+    document.documentElement.classList.add('mn-plex');
     /* عبارة أقصر على الجوال (مثل هامة HM-TOPBAR-PHRASE)؛ الكمبيوتر يبقى بالعبارة الكاملة */
     var SHORT = 'موقع رسمي لجمعية أهلية مسجلة في السعودية';
     var mq = window.matchMedia('(max-width:768.9px)'), full = null, k = 0;
