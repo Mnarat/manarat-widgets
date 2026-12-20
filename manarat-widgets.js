@@ -1477,12 +1477,13 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
     if (!me) { var sc = document.querySelector('script[src*="manarat-widgets.js"]'); me = sc && sc.src; }
     if (!me || me.indexOf('manarat-widgets.js') < 0) return;
     var base = me.replace(/manarat-widgets\.js(\?.*)?$/, '');
-    /* خط مصغّر (17KB للوزن: الحروف العربية والأرقام والعلامات، OFL)، نفس العنوان المكتوب في «كود Css الخاص» (MN-PLEX-HEAD).
-       font-display:block = لا يظهر الخط القديم؛ النص ينتظر الخط 3 ثوانٍ كحد أقصى. */
-    var FONTS = 'https://cdn.jsdelivr.net/gh/Mnarat/manarat-widgets@70e53d54bf326bfd14f71f16956e4984875d0f6a/fonts/plex-sub/';
+    var AR = 'U+0600-06FF,U+0750-077F,U+0870-088E,U+0890-0891,U+0897-08E1,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC';
+    var LA = 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD';
     var ff = '';
     [400, 500, 600].forEach(function (w) {
-      ff += '@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:' + w + ';font-display:block;src:url(' + FONTS + 'plex-' + w + '.woff2) format("woff2")}';
+      [['arabic', AR], ['latin', LA]].forEach(function (s) {
+        ff += '@font-face{font-family:"IBM Plex Sans Arabic";font-style:normal;font-weight:' + w + ';font-display:swap;src:url(' + base + 'fonts/plex/ibm-plex-sans-arabic-' + s[0] + '-' + w + '-normal.woff2) format("woff2");unicode-range:' + s[1] + '}';
+      });
     });
     var B = 'html body .hg-bar ', P = 'html.mn-plex body .hg-bar ';
     var css = ff + [
@@ -1491,6 +1492,11 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
       B + '.hg-reg>*:not(.mn-ncnp){display:inline!}',
       B + '.hg-reg>a{margin-inline-start:6px!}',
       B + '.mn-ncnp{display:block!;position:absolute!;inset-inline-start:16px!;top:50%!;transform:translateY(-50%)!;width:22px!;height:30px!;background:url(' + base + 'img/site/ncnp-mark.svg) center/contain no-repeat!}',
+      /* أيقونتا الصندوقين بخط رفيع مثل شريط سدايا (Hugeicons المجانية، MIT): مشبك ثم قفل */
+      B + '.hg-ic.mn-ic i{display:none!}',
+      B + '.hg-ic.mn-ic{background:center/24px 24px no-repeat!}',
+      B + '.hg-ic.mn-ic-link{background-image:url(' + base + 'img/site/ic-link.svg)!}',
+      B + '.hg-ic.mn-ic-lock{background-image:url(' + base + 'img/site/ic-lock.svg)!}',
       /* زر «كيف تتحقق؟» بلا خلفية عند المرور أو اللمس، مثل المركز الوطني (القالب يلوّن الأزرار) */
       B + '.hg-btn,' + B + '.hg-btn:hover,' + B + '.hg-btn:focus,' + B + '.hg-btn:active{background:none!;background-color:transparent!;color:#1B8354!;box-shadow:none!;border:0!}',
       B + '.hg-btn:hover span,' + B + '.hg-btn:focus span,' + B + '.hg-btn:active span{color:#1B8354!}',
@@ -1516,8 +1522,15 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
     st.id = 'mn-ncnp-bar';
     st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
-    if (document.fonts && document.fonts.load) { document.fonts.load('500 14px "IBM Plex Sans Arabic"', 'م1'); document.fonts.load('400 14px "IBM Plex Sans Arabic"', 'ك1'); }
-    document.documentElement.classList.add('mn-plex');
+    if (document.fonts && document.fonts.load) {
+      Promise.all([
+        document.fonts.load('500 14px "IBM Plex Sans Arabic"', 'موقع'),
+        document.fonts.load('400 14px "IBM Plex Sans Arabic"', 'كيف'),
+        document.fonts.load('600 16px "IBM Plex Sans Arabic"', 'روابط')
+      ]).then(function (r) {
+        if (r.every(function (x) { return x && x.length; })) document.documentElement.classList.add('mn-plex');
+      }, function () { /* يبقى الخط الحالي */ });
+    }
     /* عبارة أقصر على الجوال (مثل هامة HM-TOPBAR-PHRASE)؛ الكمبيوتر يبقى بالعبارة الكاملة */
     var SHORT = 'موقع رسمي لجمعية أهلية مسجلة في السعودية';
     var mq = window.matchMedia('(max-width:768.9px)'), full = null, k = 0;
@@ -1545,6 +1558,10 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
         el.textContent = REG;
         break;
       }
+      [].forEach.call(document.querySelectorAll('.hg-bar .hg-box'), function (bx) {
+        var ic = bx.querySelector('.hg-ic'); if (!ic || ic.classList.contains('mn-ic')) return;
+        ic.classList.add('mn-ic', /HTTPS/.test(bx.textContent) ? 'mn-ic-lock' : 'mn-ic-link');
+      });
       if (reg.querySelector('.mn-ncnp')) return;
       var m = document.createElement('span');
       m.className = 'mn-ncnp';
