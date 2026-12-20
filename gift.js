@@ -1107,7 +1107,7 @@
    ============================================================ */
 (function () {
   if (/^\/(checkout|payment|auth)(\/|$)/.test(location.pathname)) return;
-  var MIN_FLOOR = 3, QUICK_MIN = 20, minById = {};
+  var MIN_FLOOR = 3, QUICK_MIN = 10, minById = {};
   function toEn(v) { return String(v || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); }); }
   function minFor(id, cb) {
     if (!id) { cb(MIN_FLOOR); return; }
