@@ -473,9 +473,12 @@ function fix(w){
   l.style.cssText='position:absolute;top:0;bottom:0;left:8px;display:flex;align-items:center;font-size:11px;font-weight:700;line-height:1;color:'+(p>85?'#fff':'#052560');
   l.textContent=label(c,t);
 }
-function run(){try{document.querySelectorAll('.progress-wrapper').forEach(fix)}catch(e){}}
+function run(){try{document.querySelectorAll('.progress-wrapper').forEach(fix);document.querySelectorAll(U).forEach(urgent)}catch(e){}}
+var U=['2cb9788f-28fa-4975-87ff-fd54fbf4ee3a','12cc144f-c2cd-4362-a4ca-e898942de087','9f42fe61-6416-489b-a280-dfeeaf74e073','79c66c0e-c23d-472f-bb1b-658c16df37d7'].map(function(i){return '.donation-product-message-tag-open-permanent[data-donation-message-lang="ar"][data-donation-message-product-id="'+i+'"]'}).join(',');
+function urgent(e){if(e.textContent.trim()==='فرصة دائمة')e.textContent='فرصة عاجلة'}
 var P='.progress-numbers .collected-money-text',st=document.createElement('style');
 st.textContent=P+'{color:#4B5563!important}'+P+' .charity_price_wrapper{color:#006B64!important;font-weight:700}'+P+'~.collected-money-text .charity_price_wrapper{color:#052560!important}';
+st.textContent+=U+'{background-color:#DE2236!important;color:#fff!important}';
 (document.head||document.documentElement).appendChild(st);
 var tm=0;
 function start(){
