@@ -479,6 +479,8 @@ function urgent(e){if(e.textContent.trim()==='فرصة دائمة')e.textContent
 var P='.progress-numbers .collected-money-text',st=document.createElement('style');
 st.textContent=P+'{color:#4B5563!important}'+P+' .charity_price_wrapper{color:#006B64!important;font-weight:700}'+P+'~.collected-money-text .charity_price_wrapper{color:#052560!important}';
 st.textContent+=U+'{background-color:#DE2236!important;color:#fff!important}';
+if(/^\/(ar|en)?\/?$/.test(location.pathname)){var R='.type_featured_collection:has([data-donation-message-product-id="2cb9788f-28fa-4975-87ff-fd54fbf4ee3a"]) .products';
+st.textContent+='@media(max-width:767px){'+R+'{display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none}'+R+'::-webkit-scrollbar{display:none}'+R+'>.product{flex:0 0 84%!important;max-width:84%!important;scroll-snap-align:center}}';}
 (document.head||document.documentElement).appendChild(st);
 var tm=0;
 function start(){
