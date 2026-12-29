@@ -439,3 +439,45 @@
   }
   setTimeout(function () { run(); if (mo) mo.disconnect(); }, 20000);
 })();
+
+/* MN-PROGRESS-PCT 2026-12-29 (طلب عبدالله): زد يطبع «%» بلا رقم في بطاقة المشروع ما دام المبلغ صفراً.
+   نحسب النسبة من المبلغين المكتوبين في البطاقة نفسها، لأي مشروع عليه شريط في كل المتجر.
+   صفحة المشروع والمشاريع بلا شريط لا تتأثر. للإيقاف: احذف هذه الكتلة. */
+(function(){try{
+if(window.__mnPct)return;window.__mnPct=1;
+function num(s){
+  s=String(s||'').replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}).replace(/[,٬\s]/g,'').replace('٫','.');
+  return /^\d+(\.\d+)?$/.test(s)?parseFloat(s):NaN;
+}
+function label(c,t){
+  var p=c/t*100+1e-9;
+  if(c<=0)return '0%';
+  if(p<0.1)return '<0.1%';
+  return (p<10?Math.floor(p*10)/10:Math.floor(p))+'%';
+}
+function fix(w){
+  var n=w.querySelector('.progress-numbers'),tr=w.querySelector('.progress'),b=tr&&tr.querySelector('.progress-bar');
+  if(!n||!b)return;
+  var v=n.querySelectorAll('.charity_price_wrapper');
+  var c=v.length===2?num(v[0].textContent):NaN,t=v.length===2?num(v[1].textContent):NaN,key=c+'/'+t;
+  if(w.getAttribute('data-mn-pct')===key)return;
+  w.setAttribute('data-mn-pct',key);
+  if(!(t>0&&c>=0)){if(b.textContent.trim()==='%')b.textContent='';return;}
+  var p=Math.min(100,c/t*100),l=tr.querySelector('.mn-pct');
+  b.textContent='';
+  b.style.width=p+'%';
+  b.style.minWidth=c>0?'4px':'0';
+  if(!l){l=document.createElement('span');l.className='mn-pct';tr.appendChild(l);}
+  tr.style.position='relative';
+  l.setAttribute('dir','ltr');
+  l.style.cssText='position:absolute;top:0;bottom:0;left:8px;display:flex;align-items:center;font-size:11px;font-weight:700;line-height:1;color:'+(p>85?'#fff':'#052560');
+  l.textContent=label(c,t);
+}
+function run(){try{document.querySelectorAll('.progress-wrapper').forEach(fix)}catch(e){}}
+var tm=0;
+function start(){
+  run();
+  new MutationObserver(function(){if(!tm)tm=setTimeout(function(){tm=0;run()},150)}).observe(document.body,{childList:true,subtree:true});
+}
+if(document.body)start();else document.addEventListener('DOMContentLoaded',start);
+}catch(e){}})();
