@@ -474,6 +474,9 @@ function fix(w){
   l.textContent=label(c,t);
 }
 function run(){try{document.querySelectorAll('.progress-wrapper').forEach(fix)}catch(e){}}
+var P='.progress-numbers .collected-money-text',st=document.createElement('style');
+st.textContent=P+'{color:#4B5563!important}'+P+' .charity_price_wrapper{color:#006B64!important;font-weight:700}'+P+'~.collected-money-text .charity_price_wrapper{color:#052560!important}';
+(document.head||document.documentElement).appendChild(st);
 var tm=0;
 function start(){
   run();
