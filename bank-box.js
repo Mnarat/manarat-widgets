@@ -342,3 +342,100 @@
   }
   setTimeout(function () { run(); done(); }, 20000);
 })();
+
+/* ===== mn-fac-fold: طي جدول «تفاصيل مرافق المسجد» بزر مغلق (2026-12-29) =====
+   يُلصق في آخر bank-box.js. لا يلمس كود البنك. أي خطأ = يبقى الجدول ظاهراً كما هو. */
+;(function () {
+  'use strict';
+  var d = document, root = d.documentElement;
+  if (location.pathname.indexOf('/products/') === -1) return;
+  if (!d.querySelectorAll || !root.classList || root.getAttribute('data-mn-fac-fold')) return;
+  root.setAttribute('data-mn-fac-fold', '1');
+
+  var HEAD = 'تفاصيل مرافق المسجد', HIDE = 'mn-fac-hide', BTN = 'mn-fac-btn', TB = 'mn-fac-table';
+  var n = 0, timer = null, mo = null, S = 'button.' + BTN, T = 'table.' + TB;
+
+  var css =
+    '.' + HIDE + '{display:none!important}' +
+    S + ',' + S + ':hover,' + S + ':focus,' + S + ':active{display:flex!important;align-items:center;justify-content:center;gap:8px;' +
+      'width:100%!important;box-sizing:border-box!important;margin:16px 0!important;padding:13px 16px!important;' +
+      'background:#fff!important;background-image:none!important;color:#052560!important;border:1.5px solid #052560!important;' +
+      'border-radius:12px!important;font:inherit;font-size:16px!important;font-weight:700!important;line-height:1.4!important;' +
+      'cursor:pointer;box-shadow:none!important;transform:none!important;-webkit-appearance:none;appearance:none}' +
+    S + '::before,' + S + '::after{content:none!important}' +
+    S + ':focus-visible{outline:3px solid #8FD9D2!important;outline-offset:2px}' +
+    S + ' .mn-fac-arrow{display:inline-block;transition:transform .2s}' +
+    S + '[aria-expanded="true"] .mn-fac-arrow{transform:rotate(180deg)}' +
+    T + '{width:100%!important;border-collapse:collapse!important;margin:0 0 16px!important;font-size:15px!important;color:#1f2937!important}' +
+    T + ' td{border:1px solid #E8ECEB!important;padding:10px 8px!important;text-align:center!important}' +
+    T + ' tr:first-child td{background:#F3F7F7!important;color:#052560!important}';
+
+  function clean(s) { return (s || '').replace(/\s+/g, ' ').replace(/^ | $/g, ''); }
+
+  function tableAfter(h) {
+    var x = h.nextElementSibling;
+    if (!x) return null;
+    if (x.tagName === 'TABLE') return x;
+    /* بعض القوالب تغلّف الجدول بحاوية تمرير */
+    var t = /^H[1-6]$/.test(x.tagName) ? null : x.querySelector('table');
+    return t && clean(x.textContent) === clean(t.textContent) ? x : null;
+  }
+
+  function fold(h, box) {
+    var t = box.tagName === 'TABLE' ? box : box.querySelector('table');
+    t.classList.add(TB);
+    if (!box.id) box.id = 'mn-fac-' + (++n);
+    var b = d.createElement('button'), tx = d.createElement('span'), ar = d.createElement('span');
+    b.type = 'button'; b.className = BTN;
+    b.setAttribute('aria-controls', box.id);
+    ar.className = 'mn-fac-arrow'; ar.setAttribute('aria-hidden', 'true'); ar.textContent = '▾';
+    b.appendChild(tx); b.appendChild(ar);
+    function set(open) {
+      b.setAttribute('aria-expanded', open ? 'true' : 'false');
+      tx.textContent = open ? 'إخفاء تفاصيل المرافق' : HEAD;
+      box.classList[open ? 'remove' : 'add'](HIDE);
+    }
+    b.addEventListener('click', function (e) { e.preventDefault(); set(b.getAttribute('aria-expanded') !== 'true'); });
+    b._h = h; b._box = box;
+    h.parentNode.insertBefore(b, h);
+    h.classList.add(HIDE);
+    h._mnFac = b;
+    set(false);
+  }
+
+  function run() {
+    try {
+      var i, j, bs = d.querySelectorAll(S), hs, hid, live = [], box;
+      for (i = 0; i < bs.length; i++) {
+        /* زر يتيم (المتجر أعاد رسم الوصف أو نسخه): نزيله */
+        if (bs[i]._h && root.contains(bs[i]._h) && root.contains(bs[i]._box)) live.push(bs[i]);
+        else bs[i].parentNode.removeChild(bs[i]);
+      }
+      /* أي عنصر مخفي لا يملكه زر حي: نظهره */
+      hid = d.querySelectorAll('.' + HIDE);
+      for (i = 0; i < hid.length; i++) {
+        for (j = 0; j < live.length; j++) if (live[j]._h === hid[i] || live[j]._box === hid[i]) break;
+        if (j === live.length) hid[i].classList.remove(HIDE);
+      }
+      hs = d.querySelectorAll('h2,h3,h4');
+      for (i = 0; i < hs.length; i++) {
+        if ((hs[i]._mnFac && live.indexOf(hs[i]._mnFac) > -1) || clean(hs[i].textContent) !== HEAD) continue;
+        box = tableAfter(hs[i]);
+        if (box) fold(hs[i], box);
+      }
+    } catch (e) { if (mo) mo.disconnect(); }
+  }
+
+  try {
+    var st = d.createElement('style');
+    st.id = 'mn-fac-css'; st.appendChild(d.createTextNode(css));
+    (d.head || root).appendChild(st);
+  } catch (e) { return; }
+  run();
+  d.addEventListener('DOMContentLoaded', run);
+  if (window.MutationObserver) {
+    mo = new MutationObserver(function () { clearTimeout(timer); timer = setTimeout(run, 80); });
+    mo.observe(root, { childList: true, subtree: true });
+  }
+  setTimeout(function () { run(); if (mo) mo.disconnect(); }, 20000);
+})();

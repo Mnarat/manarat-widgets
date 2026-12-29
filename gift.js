@@ -28,7 +28,10 @@
   var PROJECTS = {
     'mobile-musalla': 'المصلّى المتنقّل', 'water': 'سقيا المساجد', 'taqwa-trio': 'ثلاثية التقوى',
     'perfume': 'تطييب المساجد', 'full-care': 'العناية الشاملة بالمساجد', 'carpet': 'فرش المساجد',
-    'ramadan-ready': 'تهيئة المساجد لرمضان', 'daily-blessing': 'بركتك اليومية'
+    'ramadan-ready': 'تهيئة المساجد لرمضان', 'daily-blessing': 'بركتك اليومية',
+    'kafala-saad-bin-muadh': 'كفالة مسجد سعد بن معاذ', 'kafala-ali-alian-alharbi': 'كفالة جامع علي عليان الحربي',
+    'kafala-saida-almaabdi': 'كفالة مسجد سعيدة المعبدي', 'kafala-alnoor-alsalam': 'كفالة مسجد النور',
+    'kafala-barakat-albarakati': 'كفالة مسجد بركات البركاتي'
   };
 
   /* المناسبات: الترتيب يطابق OCC في سكربت الجمعية حرفياً. d = التصميم المقترح.
