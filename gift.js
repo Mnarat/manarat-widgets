@@ -512,7 +512,7 @@
           b.setAttribute('aria-pressed', A.pick === i ? 'true' : 'false');
           b.onclick = function () { A.pick = i; A.touched = 1; draw(true); }; a.appendChild(b);
         });
-        var ob = el('button', 'mng-amt wide' + (A.pick < 0 ? ' on' : ''), 'مبلغ آخر'); ob.type = 'button'; ob.setAttribute('aria-pressed', A.pick < 0 ? 'true' : 'false');
+        var ob = el('button', 'mng-amt wide' + (A.pick < 0 ? ' on' : ''), 'تبرع بما تجود به نفسك'); ob.type = 'button'; ob.setAttribute('aria-pressed', A.pick < 0 ? 'true' : 'false');
         ob.onclick = function () { A.pick = -1; A.touched = 1; draw(true); setTimeout(function () { var i = $('#mng-oth', host); if (i) i.focus(); }, 50); };
         a.appendChild(ob); host.appendChild(a);
         if (A.pick < 0) {
@@ -1195,4 +1195,152 @@
     }
     if ((jq && jq.toast && jq.toast._mn) || tries > 40) clearInterval(ti);
   }, 250);
+})();
+
+/* ============================================================
+   MN-AD-MODE 2026-12-30 (اختيار عبدالله، خطة فابل)
+   1) كل الزوار: زر مبلغ مختار تلقائياً في صفحة المشروع. الثاني إن كان مبلغه 200 أو أقل، وإلا الأول. الزائر يغيّره كما يشاء.
+   2) زائر سناب فقط (utm_source=snap/snapchat أو ScCid أو mn_snap=1)، 24 ساعة على نفس المتصفح: لا يُقبل أقل من أصغر زر في المشروع.
+   المبالغ تُقرأ من أزرار المشروع نفسها، فأي مشروع جديد يعمل وحده. الأزرار والأسماء والمبالغ لا تتغير.
+   «التبرع السريع» العائم وتعديل المبلغ داخل السلة خارج الفلتر.
+   mn_snap=0 في الرابط يلغي وضع سناب. PICK_ON=false أو SNAP_ON=false يوقف الجزء للجميع.
+   ============================================================ */
+(function () {
+  try {
+    if (/^\/(checkout|payment|auth)(\/|$)/.test(location.pathname)) return;
+    var PICK_ON = true, SNAP_ON = true, KEY = 'mn_ad', TTL = 24 * 3600e3, PICK_MAX = 200;
+    var u = location.search || '', snap = false;
+    try {
+      if (/[?&]mn_snap=0(&|$)/i.test(u)) localStorage.removeItem(KEY);
+      else if (/[?&](utm_source=snap(chat)?(&|$)|sccid=|mn_snap=1(&|$))/i.test(u)) {
+        snap = true;
+        localStorage.setItem(KEY, JSON.stringify({s: 'snap', t: Date.now()}));
+      } else {
+        var sv = JSON.parse(localStorage.getItem(KEY) || 'null');
+        snap = !!(sv && sv.s === 'snap' && sv.t && Date.now() - sv.t < TTL);
+        if (sv && !snap) localStorage.removeItem(KEY);
+      }
+    } catch (e) { /* التخزين ممنوع أو تالف: الوضع لهذه الصفحة فقط */ }
+
+    var RADIO = 'input[name="qnty_choose"]', QTY = 'input[name="quantity"].qty';
+    function num(v) {
+      v = String(v || '').replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[۰-۹]/g, function (d) { return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d); });
+      return parseInt(v.replace(/[^0-9]/g, ''), 10) || 0;
+    }
+    function radios(root) {
+      return Array.prototype.filter.call(root ? root.querySelectorAll(RADIO) : [], function (r) { return num(r.value) > 0; });
+    }
+
+    /* ===== الزر المختار: صفحة المشروع فقط ===== */
+    var touched = false, self = false, picked = false;
+    function mark(e) {
+      var t = e.target;
+      if (self || !t || !t.matches) return;
+      var q = document.getElementById('product-quantity'), box = document.querySelector('.product-shares.single');
+      if (!q || !box) return;
+      if (t === q) {
+        touched = true;
+        /* كتب مبلغاً غير الزر المختار: نلغي اختيار الزر، ليعمل إذا ضغطه من جديد */
+        radios(box).forEach(function (r) { if (r.checked && num(r.value) !== num(q.value)) r.checked = false; });
+      } else if (t.matches(RADIO) && box.contains(t)) {
+        touched = true;
+        if (q._mnErr) { /* اختار زراً بعد رسالة الحد الأدنى: تختفي الرسالة */
+          if (q._mnErr.parentNode) q._mnErr.parentNode.removeChild(q._mnErr);
+          q._mnErr = null;
+          q.style.removeProperty('border-color');
+        }
+      }
+    }
+    document.addEventListener('input', mark, true);
+    document.addEventListener('change', mark, true);
+    function pick() {
+      if (!PICK_ON || picked || touched) return true;
+      var box = document.querySelector('.product-shares.single'), q = document.getElementById('product-quantity');
+      var rs = radios(box);
+      if (!rs.length || !q) return false;
+      picked = true;
+      if (q.value || rs.some(function (r) { return r.checked; })) return true; /* مبلغ موجود من قبل */
+      var r = rs[1] && num(rs[1].value) <= PICK_MAX ? rs[1] : rs[0];
+      self = true;
+      r.checked = true;
+      q.value = String(num(r.value));
+      try { q.dispatchEvent(new Event('change', {bubbles: true})); } catch (e) { /* لا شيء */ }
+      self = false;
+      return true;
+    }
+    function startPick() {
+      if (!/\/products\//.test(location.pathname) || pick() || !window.MutationObserver) return;
+      var mo = new MutationObserver(function () { if (pick()) mo.disconnect(); });
+      mo.observe(document.documentElement, {childList: true, subtree: true});
+      setTimeout(function () { mo.disconnect(); }, 20000);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startPick); else startPick();
+
+    if (!snap || !SNAP_ON) return;
+
+    /* ===== أقل مبلغ لزائر سناب = أصغر زر في المشروع ===== */
+    function minOf(root) {
+      var rs = radios(root), m = 0;
+      rs.forEach(function (r) { var v = num(r.value); if (!m || v < m) m = v; });
+      return m;
+    }
+    function text(m) { return 'التبرع يبدأ من ' + m + ' ريال أو أكثر'; }
+    function stop(e) { e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation(); }
+    /* نفس سطر الخطأ في MN-MIN-AMOUNT (خاصية _mnErr)، فيمسحه كود الحد الأدنى عند الكتابة */
+    function warn(q, m) {
+      var o = q._mnErr;
+      if (!o) {
+        var a = (q.closest && q.closest('.btn-atc')) || (q.parentNode && q.parentNode.parentNode);
+        if (!a || !a.parentNode) return;
+        o = document.createElement('div');
+        o.className = 'mn-minerr';
+        o.setAttribute('role', 'alert');
+        o.style.cssText = 'display:block;width:100%;clear:both;margin:8px 4px 0;color:#c62828;font-size:14px;font-weight:600;line-height:1.6;text-align:right;direction:rtl';
+        a.parentNode.insertBefore(o, a.nextSibling);
+        q._mnErr = o;
+      }
+      o.textContent = text(m);
+      q.style.setProperty('border-color', '#c62828', 'important');
+      try { q.focus({preventScroll: true}); } catch (x) { /* لا شيء */ }
+    }
+    function qtyNear(b) {
+      for (var n = b, i = 0; n && n !== document.body && i < 12; n = n.parentNode, i++) {
+        var q = n.querySelector && n.querySelector(QTY);
+        if (q) return q;
+      }
+      return null;
+    }
+    /* على window ليعمل قبل كود الحد الأدنى العادي وقبل القالب */
+    window.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var page = document.querySelector('.product-shares.single'), q, m;
+      /* نافذة «أهدِ من تحب»: خانة «مبلغ آخر» */
+      var g = t.closest('.mng-main'), oth = g && document.getElementById('mng-oth');
+      if (oth) {
+        m = minOf(page);
+        if (m && num(oth.value) < m) {
+          stop(e);
+          var er = oth.parentNode.querySelector('.mng-err') || (g.parentNode && g.parentNode.querySelector('.mng-err'));
+          if (er) { er.textContent = text(m); er.style.display = 'block'; }
+          var hi = document.getElementById('mng-oth-hint');
+          if (hi) hi.textContent = text(m);
+        }
+        return;
+      }
+      if (t.closest('.apple-pay,#apple-pay-full-form')) {
+        if (/^\/cart(\/|$)/.test(location.pathname)) return;
+        q = document.getElementById('product-quantity');
+        m = minOf(page);
+        if (q && q.form && q.form.contains(t) && m && num(q.value) < m) { stop(e); warn(q, m); }
+        return;
+      }
+      var b = t.closest('a.single_add_to_cart_button[onclick]');
+      if (!b) return;
+      q = qtyNear(b);
+      if (!q) return;
+      m = minOf(b.closest('.product-inner') || page);
+      if (m && num(q.value) < m) { stop(e); warn(q, m); }
+    }, true);
+  } catch (e) { /* المتجر يبقى كما هو */ }
 })();
