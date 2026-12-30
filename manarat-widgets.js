@@ -1242,11 +1242,26 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
   } catch (e) {}
 })();
 
+/* MN-FAVICON-LARGE 2026-12-30 (مثل هامة): زد تعرض أيقونة المتجر 32px فتظهر باهتة في قوقل؛ نوجّه روابط icon إلى الأصل 512px لنفس الأيقونة. أيقونة الآيفون تبقى كما هي. للتراجع: احذف هذا الجزء. */
+(function(){
+  try {
+    var h = document.head, l = document.querySelector('link[rel~="icon"]');
+    if (!h || !l || h.querySelector('link[data-mn-icon]')) return;
+    var u = l.href.replace(/-32x32(\.png)$/, '$1');
+    if (u === l.href) return;
+    document.querySelectorAll('link[rel~="icon"]').forEach(function(x){ x.href = u; });
+    var n = document.createElement('link');
+    n.rel = 'icon'; n.type = 'image/png'; n.setAttribute('sizes', '512x512');
+    n.href = u; n.setAttribute('data-mn-icon', '1');
+    h.insertBefore(n, h.firstChild);
+  } catch (e) {}
+})();
+
 /* MN-SITE-NAME: اسم الموقع وأيقونته في قوقل — الرئيسية فقط */
 (function(){
   try {
     if (location.pathname !== '/' && location.pathname !== '') return;
-    var LOGO = 'https://media.zid.store/a2f4b88d-f369-41a4-b2cf-f6e32a5a68b9/add2960e-02ad-4c76-bd4b-02bf85b5ff19.png';
+    var LOGO = 'https://media.zid.store/a2f4b88d-f369-41a4-b2cf-f6e32a5a68b9/39b349f8-3109-4c9e-a320-d7c6e09bb9c8.png';
     if (!document.getElementById('mn-website-ld')) {
       var s = document.createElement('script');
       s.type = 'application/ld+json';
@@ -1255,13 +1270,15 @@ try{if(/^\/(ar\/)?blogs\/?$/.test(location.pathname)){location.replace('/');}}ca
         "@context": "https://schema.org",
         "@type": "WebSite",
         "@id": "https://mmcm.sa/#website",
-        "name": "جمعية منارات مكة للعناية بالمساجد",
-        "alternateName": ["جمعية منارات مكة", "منارات مكة للعناية بالمساجد", "منارات مكة", "mmcm.sa", "جمعية منارات"],
+        "name": "جمعية منارات مكة – تبرعات",
+        "alternateName": ["جمعية منارات مكة تبرعات", "جمعية منارات مكة للعناية بالمساجد", "جمعية منارات مكة", "mmcm.sa"],
         "url": "https://mmcm.sa/",
         "inLanguage": "ar"
       });
       document.head.appendChild(s);
     }
+    var og = document.querySelector('meta[property="og:site_name"]');
+    if (og) og.setAttribute('content', 'جمعية منارات مكة – تبرعات');
     var ss = document.querySelectorAll('script[type="application/ld+json"]');
     for (var i = 0; i < ss.length; i++) {
       var d;
